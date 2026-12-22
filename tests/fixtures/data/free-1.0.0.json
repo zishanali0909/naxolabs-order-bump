@@ -1,0 +1,413 @@
+{
+    "made_with": {
+        "free": "1.0.0",
+        "pro": null,
+        "wordpress": "7.1.4",
+        "woocommerce": "11.4.1"
+    },
+    "bumps": [
+        {
+            "id": 900101,
+            "key": "defaults",
+            "title": "Defaults",
+            "status": "publish",
+            "meta": {
+                "_naxoorbu_settings": {
+                    "headline": "Yes! Add {{product_name}} to my order",
+                    "badge_text": "Special Offer",
+                    "show_badge": 0,
+                    "show_original_price": 0,
+                    "show_product_image": 0,
+                    "skin1_bg_color": "#FFFDE7",
+                    "skin1_text_color": "#155724",
+                    "skin2_bg_color": "#e8f7f9",
+                    "skin2_text_color": "#155724",
+                    "image_type": "product",
+                    "image_width": 96,
+                    "image_position": "right",
+                    "image_custom_url": "",
+                    "position": "before_payment",
+                    "skin": "skin1",
+                    "bump_status": "publish",
+                    "trigger_type": "all",
+                    "trigger_products": [],
+                    "trigger_categories": [],
+                    "minimum_order_amount": 0,
+                    "behaviour": "add",
+                    "products": [
+                        {
+                            "id": 900001,
+                            "discount": 0,
+                            "discount_type": "percentage",
+                            "qty": 1,
+                            "description": ""
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": 900102,
+            "key": "skin1_full",
+            "title": "Warranty offer",
+            "status": "publish",
+            "meta": {
+                "_naxoorbu_settings": {
+                    "headline": "Yes! Add {{product_name}} to my order",
+                    "badge_text": "Limited Deal",
+                    "show_badge": 1,
+                    "show_original_price": 1,
+                    "show_product_image": 1,
+                    "skin1_bg_color": "#fff3cd",
+                    "skin1_text_color": "#7a4b00",
+                    "skin2_bg_color": "#e8f7f9",
+                    "skin2_text_color": "#155724",
+                    "image_type": "product",
+                    "image_width": 96,
+                    "image_position": "left",
+                    "image_custom_url": "",
+                    "position": "before_payment",
+                    "skin": "skin1",
+                    "bump_status": "publish",
+                    "trigger_type": "all",
+                    "trigger_products": [],
+                    "trigger_categories": [],
+                    "minimum_order_amount": 0,
+                    "behaviour": "add",
+                    "products": [
+                        {
+                            "id": 900001,
+                            "discount": 20.0,
+                            "discount_type": "percentage",
+                            "qty": 1,
+                            "description": "<p>Two <strong>extra</strong> years.</p>\n<ul><li>Free repair</li><li>Free pickup</li></ul>"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": 900103,
+            "key": "skin2_full",
+            "title": "Gift wrap",
+            "status": "publish",
+            "meta": {
+                "_naxoorbu_settings": {
+                    "headline": "Yes! Add {{product_name}} to my order",
+                    "badge_text": "Special Offer",
+                    "show_badge": 1,
+                    "show_original_price": 1,
+                    "show_product_image": 1,
+                    "skin1_bg_color": "#FFFDE7",
+                    "skin1_text_color": "#155724",
+                    "skin2_bg_color": "#e0f2fe",
+                    "skin2_text_color": "#0c4a6e",
+                    "image_type": "custom",
+                    "image_width": 120,
+                    "image_position": "right",
+                    "image_custom_url": "https://example.org/gift.png?size=large&v=2",
+                    "position": "after_payment",
+                    "skin": "skin2",
+                    "bump_status": "publish",
+                    "trigger_type": "specific_product",
+                    "trigger_products": [
+                        900005
+                    ],
+                    "trigger_categories": [],
+                    "minimum_order_amount": 0,
+                    "behaviour": "add",
+                    "products": [
+                        {
+                            "id": 900002,
+                            "discount": 5.5,
+                            "discount_type": "flat",
+                            "qty": 2,
+                            "description": "Wrapped by hand."
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": 900104,
+            "key": "category",
+            "title": "Two products",
+            "status": "publish",
+            "meta": {
+                "_naxoorbu_settings": {
+                    "headline": "Yes! Add {{product_name}} to my order",
+                    "badge_text": "Special Offer",
+                    "show_badge": 0,
+                    "show_original_price": 0,
+                    "show_product_image": 0,
+                    "skin1_bg_color": "#FFFDE7",
+                    "skin1_text_color": "#155724",
+                    "skin2_bg_color": "#e8f7f9",
+                    "skin2_text_color": "#155724",
+                    "image_type": "product",
+                    "image_width": 96,
+                    "image_position": "right",
+                    "image_custom_url": "",
+                    "position": "before_payment",
+                    "skin": "skin1",
+                    "bump_status": "publish",
+                    "trigger_type": "category",
+                    "trigger_products": [],
+                    "trigger_categories": [
+                        900010
+                    ],
+                    "minimum_order_amount": 0,
+                    "behaviour": "add",
+                    "products": [
+                        {
+                            "id": 900001,
+                            "discount": 10.0,
+                            "discount_type": "percentage",
+                            "qty": 1,
+                            "description": "First"
+                        },
+                        {
+                            "id": 900002,
+                            "discount": 100,
+                            "discount_type": "percentage",
+                            "qty": 3,
+                            "description": "Second"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": 900105,
+            "key": "minimum_order",
+            "title": "Replace the cart",
+            "status": "publish",
+            "meta": {
+                "_naxoorbu_settings": {
+                    "headline": "Yes! Add {{product_name}} to my order",
+                    "badge_text": "Special Offer",
+                    "show_badge": 0,
+                    "show_original_price": 0,
+                    "show_product_image": 0,
+                    "skin1_bg_color": "#FFFDE7",
+                    "skin1_text_color": "#155724",
+                    "skin2_bg_color": "#e8f7f9",
+                    "skin2_text_color": "#155724",
+                    "image_type": "product",
+                    "image_width": 96,
+                    "image_position": "right",
+                    "image_custom_url": "",
+                    "position": "before_payment",
+                    "skin": "skin2",
+                    "bump_status": "publish",
+                    "trigger_type": "minimum_order",
+                    "trigger_products": [],
+                    "trigger_categories": [],
+                    "minimum_order_amount": 99.5,
+                    "behaviour": "replace",
+                    "products": [
+                        {
+                            "id": 900001,
+                            "discount": 15.0,
+                            "discount_type": "percentage",
+                            "qty": 1,
+                            "description": ""
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": 900106,
+            "key": "special_text",
+            "title": "Rock & Roll \"deal\" हिन्दी 🎁",
+            "status": "publish",
+            "meta": {
+                "_naxoorbu_settings": {
+                    "headline": "Yes! It's \"50% off\" & more: {{product_name}} हिन्दी 🎁",
+                    "badge_text": "Today's \"best\" & हिन्दी",
+                    "show_badge": 1,
+                    "show_original_price": 0,
+                    "show_product_image": 0,
+                    "skin1_bg_color": "#FFFDE7",
+                    "skin1_text_color": "#155724",
+                    "skin2_bg_color": "#e8f7f9",
+                    "skin2_text_color": "#155724",
+                    "image_type": "product",
+                    "image_width": 96,
+                    "image_position": "right",
+                    "image_custom_url": "",
+                    "position": "before_payment",
+                    "skin": "skin1",
+                    "bump_status": "publish",
+                    "trigger_type": "all",
+                    "trigger_products": [],
+                    "trigger_categories": [],
+                    "minimum_order_amount": 0,
+                    "behaviour": "add",
+                    "products": [
+                        {
+                            "id": 900001,
+                            "discount": 50.0,
+                            "discount_type": "percentage",
+                            "qty": 1,
+                            "description": "It's \"great\"  good &amp; हिन्दी 🎁 <a href=\"https://example.org/?a=1&amp;b=2\">more</a>"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": 900107,
+            "key": "draft",
+            "title": "Not live yet",
+            "status": "draft",
+            "meta": {
+                "_naxoorbu_settings": {
+                    "headline": "Yes! Add {{product_name}} to my order",
+                    "badge_text": "Special Offer",
+                    "show_badge": 1,
+                    "show_original_price": 0,
+                    "show_product_image": 0,
+                    "skin1_bg_color": "#FFFDE7",
+                    "skin1_text_color": "#155724",
+                    "skin2_bg_color": "#e8f7f9",
+                    "skin2_text_color": "#155724",
+                    "image_type": "product",
+                    "image_width": 96,
+                    "image_position": "right",
+                    "image_custom_url": "",
+                    "position": "before_payment",
+                    "skin": "skin1",
+                    "bump_status": "draft",
+                    "trigger_type": "all",
+                    "trigger_products": [],
+                    "trigger_categories": [],
+                    "minimum_order_amount": 0,
+                    "behaviour": "add",
+                    "products": [
+                        {
+                            "id": 900001,
+                            "discount": 0,
+                            "discount_type": "percentage",
+                            "qty": 1,
+                            "description": ""
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": 900108,
+            "key": "variation",
+            "title": "T-shirt in S",
+            "status": "publish",
+            "meta": {
+                "_naxoorbu_settings": {
+                    "headline": "Yes! Add {{product_name}} to my order",
+                    "badge_text": "Special Offer",
+                    "show_badge": 0,
+                    "show_original_price": 0,
+                    "show_product_image": 0,
+                    "skin1_bg_color": "#FFFDE7",
+                    "skin1_text_color": "#155724",
+                    "skin2_bg_color": "#e8f7f9",
+                    "skin2_text_color": "#155724",
+                    "image_type": "product",
+                    "image_width": 96,
+                    "image_position": "right",
+                    "image_custom_url": "",
+                    "position": "before_payment",
+                    "skin": "skin1",
+                    "bump_status": "publish",
+                    "trigger_type": "all",
+                    "trigger_products": [],
+                    "trigger_categories": [],
+                    "minimum_order_amount": 0,
+                    "behaviour": "add",
+                    "products": [
+                        {
+                            "id": 900004,
+                            "discount": 10.0,
+                            "discount_type": "percentage",
+                            "qty": 1,
+                            "description": ""
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": 900109,
+            "key": "variable",
+            "title": "T-shirt, any size",
+            "status": "publish",
+            "meta": {
+                "_naxoorbu_settings": {
+                    "headline": "Yes! Add {{product_name}} to my order",
+                    "badge_text": "Special Offer",
+                    "show_badge": 0,
+                    "show_original_price": 0,
+                    "show_product_image": 0,
+                    "skin1_bg_color": "#FFFDE7",
+                    "skin1_text_color": "#155724",
+                    "skin2_bg_color": "#e8f7f9",
+                    "skin2_text_color": "#155724",
+                    "image_type": "product",
+                    "image_width": 96,
+                    "image_position": "right",
+                    "image_custom_url": "",
+                    "position": "before_payment",
+                    "skin": "skin1",
+                    "bump_status": "publish",
+                    "trigger_type": "all",
+                    "trigger_products": [],
+                    "trigger_categories": [],
+                    "minimum_order_amount": 0,
+                    "behaviour": "add",
+                    "products": [
+                        {
+                            "id": 900003,
+                            "discount": 10.0,
+                            "discount_type": "percentage",
+                            "qty": 1,
+                            "description": ""
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": 900110,
+            "key": "no_products",
+            "title": "Empty",
+            "status": "publish",
+            "meta": {
+                "_naxoorbu_settings": {
+                    "headline": "Yes! Add {{product_name}} to my order",
+                    "badge_text": "Special Offer",
+                    "show_badge": 0,
+                    "show_original_price": 0,
+                    "show_product_image": 0,
+                    "skin1_bg_color": "#FFFDE7",
+                    "skin1_text_color": "#155724",
+                    "skin2_bg_color": "#e8f7f9",
+                    "skin2_text_color": "#155724",
+                    "image_type": "product",
+                    "image_width": 96,
+                    "image_position": "right",
+                    "image_custom_url": "",
+                    "position": "before_payment",
+                    "skin": "skin1",
+                    "bump_status": "publish",
+                    "trigger_type": "all",
+                    "trigger_products": [],
+                    "trigger_categories": [],
+                    "minimum_order_amount": 0,
+                    "behaviour": "add",
+                    "products": []
+                }
+            }
+        }
+    ]
+}

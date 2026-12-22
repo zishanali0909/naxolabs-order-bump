@@ -8,13 +8,13 @@ on:
     branches: [ master, main, 'release/**' ]
 
 jobs:
-  # 1. PHP Syntax Check (PHP 7.4, 8.0, 8.1, 8.2)
+  # 1. PHP Syntax Check (PHP 7.4 to 8.6)
   php-lint:
     name: "PHP Syntax (PHP ${{ matrix.php }})"
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        php: ['7.4', '8.0', '8.1', '8.2']
+        php: ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6']
     steps:
       - uses: actions/checkout@v4
 
@@ -144,3 +144,16 @@ jobs:
           else
             echo "ZERO inline script tags found!"
           fi
+
+  # 5. Looks of the old skins, drawn by the block checkout script
+  block-snapshot:
+    name: Block Checkout Snapshot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Block checkout draws Skins 1 and 2 as before
+        run: |
+          for skin in skin1 skin2; do
+            node tests/js/blocks-snapshot.js tests/fixtures/frozen/$skin-blocks.json tests/fixtures/frozen/$skin-blocks.html
+          done

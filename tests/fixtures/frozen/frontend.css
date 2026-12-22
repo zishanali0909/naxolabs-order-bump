@@ -1,0 +1,438 @@
+/* Naxolabs Order Bump — Frontend CSS */
+
+/* Kill WC theme pseudo-elements */
+.naxoorbu-bump-wrap label::before,
+.naxoorbu-bump-wrap label::after,
+.naxoorbu-bump-arrow::before,
+.naxoorbu-bump-arrow::after {
+    content: none !important;
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    border: none !important;
+    background: none !important;
+    position: static !important;
+}
+
+/* ═══════════════════════════════════════
+   BASE WRAPPER
+═══════════════════════════════════════ */
+.naxoorbu-bump-wrap {
+    position: relative;
+    margin: 14px 0;
+    overflow: hidden;
+    background: #fff;
+    font-family: inherit; /* The theme's font, so the bump matches the checkout around it. */
+    transition: border-color .25s;
+}
+.naxoorbu-bump-wrap + .naxoorbu-bump-wrap { margin-top: 16px; }
+/* Highlighted words in the headline (<mark>): the bump's highlight colour, without the theme's mark background. */
+.naxoorbu-bump-wrap mark { background: none; color: var(--naxoorbu-highlight, #E15334); padding: 0; }
+
+/* Loading overlay (hidden — we use naxoorbu-bump-loading-state class instead) */
+.naxoorbu-bump-loading { display: none !important; }
+
+/* Hidden native checkbox — display:none is the only reliable way */
+.naxoorbu-bump-checkbox {
+    display: none !important;
+}
+
+/* Custom checkmark box */
+/* Base checkmark */
+.naxoorbu-bump-checkmark {
+    width: 22px !important; height: 22px !important;
+    min-width: 22px !important; max-width: 22px !important;
+    border: 2px solid #6C63FF !important;
+    border-radius: 4px !important;
+    background: #ffffff !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: background .15s, border-color .15s;
+    position: relative !important;
+    flex-shrink: 0 !important;
+    box-sizing: border-box !important;
+    vertical-align: middle;
+}
+/* Checked state — wrap gets naxoorbu-bump-is-added class */
+.naxoorbu-bump-is-added .naxoorbu-bump-checkmark {
+    background: #6C63FF !important;
+    border-color: #6C63FF !important;
+}
+.naxoorbu-bump-is-added .naxoorbu-bump-checkmark::after {
+    content: '' !important;
+    position: absolute;
+    width: 5px; height: 10px;
+    border: 2.5px solid #fff;
+    border-top: none; border-left: none;
+    transform: rotate(45deg) translate(-1px, -2px);
+}
+
+/* Arrow — SVG only, blink animation */
+.naxoorbu-bump-arrow {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+    align-self: center !important;
+    width: 20px !important;
+    height: 20px !important;
+    min-width: 20px !important;
+    animation: naxoorbu-arrow-blink 1.2s ease-in-out infinite !important;
+}
+.naxoorbu-bump-arrow svg {
+    display: block !important;
+    flex-shrink: 0;
+    overflow: visible;
+}
+@keyframes naxoorbu-arrow-blink {
+    0%,100% { opacity:1; }
+    50%      { opacity:.3; }
+}
+
+/* Prices */
+.naxoorbu-bump-prices {
+    display: flex; flex-direction: column;
+    align-items: flex-end; gap: 1px;
+    flex-shrink: 0; margin-left: auto;
+}
+.naxoorbu-price-orig { font-size: 12px; color: #9CA3AF; text-decoration: line-through; font-weight: 600; }
+.naxoorbu-price-final { font-size: 17px; font-weight: 800; color: #6C63FF; white-space: nowrap; }
+
+/* Description content styles */
+.naxoorbu-bump-description { font-size: 14px; line-height: 1.6; color: #374151; margin: 0; word-wrap: break-word; }
+.naxoorbu-bump-description p  { margin: 0 0 10px !important; }
+.naxoorbu-bump-description br { display: block; margin-top: 4px; }
+.naxoorbu-bump-description ul { padding-left: 20px; margin: 10px 0 !important; list-style-type: disc !important; }
+.naxoorbu-bump-description ol { padding-left: 20px; margin: 10px 0 !important; list-style-type: decimal !important; }
+.naxoorbu-bump-description li { margin-bottom: 5px !important; display: list-item !important; list-style: inherit !important; }
+.naxoorbu-bump-description h2 { font-size: 15px; font-weight: 800; margin: 14px 0 6px !important; }
+.naxoorbu-bump-description h3 { font-size: 13px; font-weight: 700; margin: 12px 0 5px !important; }
+.naxoorbu-bump-description img { max-width: 100%; border-radius: 5px; margin: 6px 0; display: block; }
+.naxoorbu-bump-description img.emoji,.naxoorbu-bump-description img.wp-smiley { display: inline !important; width: 1em !important; height: 1em !important; vertical-align: -0.1em; margin: 0 2px; border-radius: 0; }
+.naxoorbu-bump-description strong { font-weight: 700; }
+.naxoorbu-bump-description a { color: #6C63FF; text-decoration: underline; }
+.naxoorbu-bump-description blockquote { margin: 6px 0; padding: 8px 12px; border-left: 3px solid #E5E2FF; font-style: italic; color: #6B7280; }
+.naxoorbu-bump-description table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+.naxoorbu-bump-description th, .naxoorbu-bump-description td { border: 1px solid #E5E7EB; padding: 6px 10px; text-align: left; }
+.naxoorbu-bump-description th { background: #F9FAFB; font-weight: 700; }
+.naxoorbu-bump-description iframe, .naxoorbu-bump-description video, .naxoorbu-bump-description audio { max-width: 100%; height: auto; display: block; margin: 8px 0; }
+.naxoorbu-bump-description hr { border: none; border-top: 1px solid #E5E7EB; margin: 10px 0; }
+.naxoorbu-bump-description pre, .naxoorbu-bump-description code { font-size: 12px; background: #F3F4F6; padding: 2px 5px; border-radius: 4px; }
+.naxoorbu-bump-description pre { padding: 10px 12px; margin: 8px 0; overflow-x: auto; word-wrap: break-word; }
+
+
+/* ═══════════════════════════════════════
+   SKIN 1 — Classic (Yellow header top)
+   Sample: dashed black border, yellow CTA
+   strip at top with arrow+checkbox+price,
+   description below with optional image
+═══════════════════════════════════════ */
+.naxoorbu-skin-skin1 {
+    border: 2px dashed #27ae60;
+    border-radius: 8px;
+}
+.naxoorbu-skin-skin1.naxoorbu-bump-is-added {
+    border-style: solid;
+    box-shadow: 0 0 0 3px rgba(39,174,96,.1);
+}
+
+/* Badge — top right corner, small (Applies to all skins) */
+.naxoorbu-bump-wrap .naxoorbu-bump-badge {
+    position: absolute; top: 0; right: 0;
+    background: #E15334; color: #fff;
+    font-size: 10px; font-weight: 800;
+    padding: 4px 12px;
+    border-radius: 0 0 0 8px;
+    letter-spacing: .05em; text-transform: uppercase;
+    white-space: nowrap;
+    z-index: 2;
+    line-height: 1.4;
+}
+
+/* When badge present: push headline row down so badge doesn't overlap */
+.naxoorbu-skin-skin1.naxoorbu-has-badge .naxoorbu-bump-headline-row {
+    padding-top: 28px;
+}
+
+/* Yellow headline row */
+.naxoorbu-skin-skin1 .naxoorbu-bump-headline-row {
+    background: #FFFDE7;
+    border-bottom: 1px solid #EAD700;
+    padding: 11px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 50px;
+}
+.naxoorbu-skin-skin1 .naxoorbu-bump-check-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer; flex: 1; min-width: 0;
+    margin: 0 !important; padding: 0 !important;
+    font-weight: normal !important;
+    color: inherit !important;
+    line-height: 1 !important;
+    background: none !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+/* Kill ALL WC theme pseudo-elements everywhere inside bump */
+.naxoorbu-bump-wrap label::before,
+.naxoorbu-bump-wrap label::after,
+.naxoorbu-bump-check-label::before,
+.naxoorbu-bump-check-label::after {
+    display: none !important;
+    content: "" !important;
+    width: 0 !important; height: 0 !important;
+    background: none !important;
+    border: none !important;
+    position: absolute !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+}
+/* Skin1 checkmark — perfectly centered like skin2 */
+.naxoorbu-skin-skin1 .naxoorbu-bump-headline-text {
+    font-size: 14px; font-weight: 700;
+    color: inherit; line-height: 1.3;
+}
+
+/* Description body */
+.naxoorbu-skin-skin1 .naxoorbu-bump-body {
+    padding: 14px 16px;
+    border-top: 1px solid #F3F4F6;
+}
+
+
+/* ═══════════════════════════════════════
+   SKIN 2 — Image Top / Exclusive
+   Sample: teal dashed border, image+text
+   block at top, then CTA row at bottom
+═══════════════════════════════════════ */
+.naxoorbu-skin-skin2 {
+    border: 2px dashed #17a2b8;
+    border-radius: 10px;
+}
+.naxoorbu-skin-skin2.naxoorbu-bump-is-added {
+    border-style: solid; border-color: #17a2b8;
+    box-shadow: 0 0 0 3px rgba(23,162,184,.12);
+}
+
+/* Badge styling has been unified globally above */
+
+/* Body below badge — image + text side by side */
+.naxoorbu-skin-skin2 .naxoorbu-bump-body {
+    padding: 10px 16px 12px;
+    display: flex; gap: 14px; align-items: flex-start;
+}
+.naxoorbu-skin-skin2 .naxoorbu-bump-description {
+    flex: 1;
+}
+
+/* CTA row at BOTTOM */
+.naxoorbu-skin-skin2 .naxoorbu-bump-headline-row {
+    background: transparent;
+    border-top: none;
+    padding: 10px 14px;
+    display: flex; align-items: center; gap: 8px;
+    min-height: 48px;
+}
+.naxoorbu-skin-skin2 .naxoorbu-bump-check-label {
+    display: flex; align-items: center; gap: 8px;
+    cursor: pointer; flex: 1; min-width: 0;
+    margin: 0; font-weight: normal !important;
+    color: inherit !important;
+}
+.naxoorbu-skin-skin2 .naxoorbu-bump-check-label::before,
+.naxoorbu-skin-skin2 .naxoorbu-bump-check-label::after { display: none !important; }
+
+.naxoorbu-skin-skin2 .naxoorbu-bump-headline-text {
+    font-size: 14px; font-weight: 700;
+    color: #E15334; line-height: 1.3;
+}
+
+
+/* Float-based image layout - text wraps below image */
+.naxoorbu-bump-body-inner { /* clearfix via ::after */ }
+.naxoorbu-bump-body-inner::after { content: ''; display: table; clear: both; }
+.naxoorbu-float-left { float: left; margin: 0 14px 8px 0; }
+.naxoorbu-float-right { float: right; margin: 0 0 8px 14px; }
+.naxoorbu-float-left img, .naxoorbu-float-right img { 
+    display: block; 
+    height: auto; 
+    border-radius: 6px; 
+    border: 1px solid #e5e7eb; 
+}
+@media (max-width: 480px) {
+    .naxoorbu-float-left img, .naxoorbu-float-right img { max-width: 100px; }
+}
+
+/* Responsive */
+@media (max-width: 580px) {
+
+    /* SKIN 1 — Headline row: force single line, no wrap */
+    .naxoorbu-skin-skin1 .naxoorbu-bump-headline-row {
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        padding: 10px 10px !important;
+        gap: 7px !important;
+    }
+
+    /* SKIN 1 — Keep the room for the badge on phones too, so it never covers the price */
+    .naxoorbu-skin-skin1.naxoorbu-has-badge .naxoorbu-bump-headline-row {
+        padding-top: 28px !important;
+    }
+
+    /* SKIN 1 — Arrow: center aligned, fixed size */
+    .naxoorbu-skin-skin1 .naxoorbu-bump-headline-row .naxoorbu-bump-arrow {
+        flex-shrink: 0 !important;
+        font-size: 13px !important;
+        align-self: center !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        line-height: 1 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        height: 20px !important;
+    }
+
+    /* SKIN 1 — Check label: single line, center */
+    .naxoorbu-skin-skin1 .naxoorbu-bump-check-label {
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        gap: 7px !important;
+        min-width: 0 !important;
+        align-self: center !important;
+    }
+
+    /* SKIN 1 — Checkmark: perfectly centered, fixed size */
+    .naxoorbu-skin-skin1 .naxoorbu-bump-checkmark {
+        flex-shrink: 0 !important;
+        width: 20px !important;
+        height: 20px !important;
+        min-width: 20px !important;
+        max-width: 20px !important;
+        align-self: center !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    /* SKIN 1 — Headline text: truncate if too long, don't push price off */
+    .naxoorbu-skin-skin1 .naxoorbu-bump-headline-text {
+        font-size: 13px !important;
+        line-height: 1.2 !important;
+        flex: 1 !important;
+        min-width: 0 !important;
+    }
+
+    /* SKIN 1 — Prices: don't shrink, stay right */
+    .naxoorbu-skin-skin1 .naxoorbu-bump-prices {
+        flex-shrink: 0 !important;
+        margin-left: auto !important;
+        text-align: right !important;
+    }
+    .naxoorbu-skin-skin1 .naxoorbu-price-final {
+        font-size: 14px !important;
+    }
+    .naxoorbu-skin-skin1 .naxoorbu-price-orig {
+        font-size: 11px !important;
+    }
+
+    /* SKIN 2 — Body: stack on mobile */
+    .naxoorbu-skin-skin2 .naxoorbu-bump-body {
+        flex-direction: column !important;
+        gap: 10px !important;
+    }
+    .naxoorbu-skin-skin2 .naxoorbu-bump-body img {
+        width: 100% !important;
+        height: auto !important;
+        max-height: 160px !important;
+        object-fit: cover !important;
+    }
+}
+
+/* ════════════════════════
+   SKIN 1 — Classic (default, yellow header, dashed black border)
+   Already styled above as base styles
+   ════════════════════════ */
+
+/* ════════════════════════
+   SKIN 2 — Image Left (teal dashed border, badge inside, CTA at bottom)
+   ════════════════════════ */
+.naxoorbu-skin-skin2 {
+    border-color: #2bbfbf;
+    border-style: dashed;
+}
+
+/* Skin2: No yellow header row — hide it */
+.naxoorbu-skin-skin2 .naxoorbu-bump-headline-row {
+    display: none !important;
+}
+
+/* Skin2: Body = image left + text right */
+.naxoorbu-skin-skin2 .naxoorbu-bump-body {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 14px 16px 10px;
+    position: relative;
+}
+
+/* Skin2: room for the badge above the body, so it never covers the text */
+.naxoorbu-skin-skin2.naxoorbu-has-badge .naxoorbu-bump-body {
+    padding-top: 30px;
+}
+
+
+
+/* Skin2: Product image — left side */
+.naxoorbu-skin-skin2 .naxoorbu-bump-body-img {
+    width: 90px;
+    min-width: 90px;
+    height: 90px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #E5E7EB;
+}
+
+/* ═══════════════════════════════════════
+   LOADING & ERROR STATES
+═══════════════════════════════════════ */
+/* Dim bump during AJAX request */
+.naxoorbu-bump-loading-state {
+    opacity: 0.6;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+
+/* Error message inside bump */
+.naxoorbu-bump-error {
+    background: #FEE2E2;
+    color: #991B1B;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    text-align: center;
+    border-top: 1px solid #FECACA;
+    animation: naxoorbu-error-in 0.3s ease;
+}
+@keyframes naxoorbu-error-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+/* Responsive - Mobile checkout */
+@media (max-width: 768px) {
+    .naxoorbu-bump-wrap { margin: 10px 0; }
+    .naxoorbu-bump-description { font-size: 13px !important; }
+}
+@media (max-width: 480px) {
+    .naxoorbu-bump-headline-row { flex-wrap: wrap !important; gap: 4px !important; padding: 8px 10px !important; }
+    .naxoorbu-bump-headline-text { font-size: 12px !important; }
+    .naxoorbu-price-final { font-size: 14px !important; }
+    .naxoorbu-price-orig { font-size: 11px !important; }
+}
+
+/* Accessibility */
+.naxoorbu-bump-checkbox:focus-visible + .naxoorbu-bump-check-label { outline: 2px solid #6C63FF; outline-offset: 2px; }
+.naxoorbu-bump-headline:focus-within { outline: 2px solid #6C63FF; outline-offset: -2px; }
