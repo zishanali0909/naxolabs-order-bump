@@ -64,10 +64,8 @@ class Naxoorbu_Discount {
 
         foreach ( $cached as $bump_data ) {
             $meta = $bump_data['meta'];
-            if ( empty( $meta['products'] ) ) continue;
-
-            foreach ( $meta['products'] as $pm ) {
-                if ( intval( $pm['id'] ) === intval( $variation_id ? $variation_id : $product_id ) ) { // Bumps list a variation by its own ID.
+            foreach ( Naxoorbu_Visibility::get_bump_products( $bump_data['id'], $meta ) as $pm ) {
+                if ( intval( $pm['id'] ?? 0 ) === intval( $variation_id ? $variation_id : $product_id ) ) { // Bumps list a variation by its own ID.
                     $discount      = floatval( $pm['discount'] ?? 0 );
                     $discount_type = $pm['discount_type'] ?? 'percentage';
 

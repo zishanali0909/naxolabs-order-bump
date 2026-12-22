@@ -2,9 +2,9 @@
 Contributors: zishanali0909
 Tags: woocommerce, order bump, checkout upsell, one click upsell, sales boost
 Requires at least: 5.8
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,7 +18,11 @@ Increase your average order value effortlessly by offering relevant products rig
 
 = Key Features =
 
-* **2 Beautiful Skins** - Classic yellow header and modern teal border layouts
+* **3 Beautiful Skins** - Classic yellow header, modern teal border and Minimal, a clean card that takes your theme's font. Choose from a gallery with pictures
+* **Ready-Made Offers** - Start a bump from an extended warranty, gift wrap, matching accessory, extra pack or priority handling; you only pick the product
+* **Test Mode** - See a bump on your real checkout before your shoppers do
+* **Prices in Your Texts** - `{{price}}`, `{{regular_price}}`, `{{savings}}` and `{{savings_percent}}` show the real amounts in headline, badge and description
+* **4 Checkout Positions** - After the customer details, before the order summary, or before or after the payment methods
 * **Per-Product Discounts** - Set percentage or flat discounts for each bump product
 * **Smart Display Rules** - Show bumps based on cart items, categories, or minimum order total
 * **Custom Badges** - Add eye-catching ribbons like "Special Offer" or "Limited Deal"
@@ -27,7 +31,7 @@ Increase your average order value effortlessly by offering relevant products rig
 * **Highlighted Headline Words** - Make words like "Yes!" stand out in a colour you choose
 * **AJAX Add to Cart** - Smooth, no-reload experience on checkout
 * **Per-Product Descriptions** - Rich text descriptions with full WordPress Editor support
-* **Revenue Tracking** - Track bump revenue directly in your admin dashboard
+* **Revenue Tracking** - See the total bump revenue, and the orders and revenue of each bump, in your admin dashboard
 * **Overlap Detection** - Smart warnings if bump product matches trigger product
 * **Fully Responsive** - Works perfectly on mobile, tablet, and desktop
 * **Block and Classic Checkout** - Compatible with both WooCommerce checkout types
@@ -40,7 +44,8 @@ Increase your average order value effortlessly by offering relevant products rig
 * Up to 2 order bumps per store
 * Up to 2 products per bump
 * All display rules (all orders, cart items, cart categories, minimum order total)
-* 2 design skins with full color customization
+* 3 design skins with full color customization
+* Ready-made offers, test mode and 4 checkout positions
 * Product images with position control
 * Custom badges and descriptions
 * AJAX checkout integration
@@ -48,16 +53,16 @@ Increase your average order value effortlessly by offering relevant products rig
 
 = Pro Version =
 
-[Naxolabs Order Bump Pro](https://naxolabs.net/products/naxolabs-order-bump-pro) is an add-on for growing stores: unlimited bumps and products, A/B testing, analytics, advanced display rules, scheduling, BOGO offers, bumps on the cart page, product pages and mini-cart, and a checkout designer. The free plugin keeps working on its own and is not limited in time.
+[Naxolabs Order Bump Pro](https://naxolabs.net/products/naxolabs-order-bump-pro) is an add-on for growing stores: unlimited bumps and products, more skins and a builder for your own, A/B testing, analytics, a rule builder, scheduling with a countdown, BOGO offers, size and colour choice inside the bump, products picked from what your customers buy together, bumps on the cart page, product pages and mini-cart, and a checkout designer. The free plugin keeps working on its own and is not limited in time.
 
 = How It Works =
 
 1. Navigate to **Naxo Order Bump** in your admin dashboard
-2. Click **Add New Order Bump** and give it a name
+2. Click **Add New Order Bump**, start from a ready-made offer or from scratch, and give it a name
 3. Go to **Products** tab - search and add products with optional discounts
 4. Go to **Design** tab - customize headline, description, badge, colors, and image
 5. Go to **Rules** tab - choose when to display (always, specific products, categories, or minimum order)
-6. Click **Save** - your bump appears on the checkout page instantly!
+6. Click **Save** - your bump appears on the checkout page instantly! Set the status to **Test mode** to look at it on your checkout first
 
 = Use Cases =
 
@@ -106,6 +111,14 @@ Yes, you can set display rules based on:
 * **Product categories in cart** - show based on cart product categories
 * **Minimum cart total** - show only when cart value exceeds a threshold
 
+= Can I check a bump before my customers see it? =
+
+Yes. Set its status to **Test mode**: only store managers see it on the checkout, with a small "Test mode" label. Switch it to Active when you are happy with it.
+
+= How do I show the price or the saving in the text? =
+
+Write `{{price}}`, `{{regular_price}}`, `{{savings}}` or `{{savings_percent}}` in the headline, badge or description, e.g. "Save {{savings}} today". The amounts are always the ones the shopper pays. Without a real saving, a badge with a savings tag is not shown.
+
 = Does it work with the new WooCommerce Block Checkout? =
 
 Yes! Naxolabs Order Bump is compatible with both the classic shortcode checkout and the newer WooCommerce Block-based checkout.
@@ -136,19 +149,36 @@ Yes. Commonly used hooks include:
 * `naxoorbu_max_bumps` and `naxoorbu_max_products_per_bump` (filters) - change the limits
 * `naxoorbu_passes_conditions` (filter) - add your own display conditions
 * `naxoorbu_discount_price` (filter) - adjust the bump price
+* `naxoorbu_skins` and `naxoorbu_offer_templates` (filters) - add skins and ready-made offers
+* `naxoorbu_bump_products` (filter) - change the products a bump offers
 * `naxoorbu_blocks_bump_placement` (filter) - show block checkout bumps in the order summary or in the checkout form
 * `naxoorbu_after_bump_saved`, `naxoorbu_bump_rendered` and `naxoorbu_bump_added_to_cart` (actions) - react to saves, views and accepted bumps
 
 == Screenshots ==
 
-1. Admin Dashboard - Manage all your order bumps with stats
-2. Edit Bump - Design tab with live preview
+1. Admin Dashboard - Manage your order bumps, with orders and revenue of each
+2. Edit Bump - Choose a skin and its colours, with a live preview
 3. Products Tab - Add products with discounts
 4. Rules Tab - Configure display conditions
 5. Checkout - Offers as customers see them, and after one click
 6. Mobile - Offers on a phone; the order total updates with one click
 
 == Changelog ==
+
+= 1.3.0 =
+* New: **Minimal** skin, a clean card that takes your theme's font, with its own colours. Works right-to-left too
+* New: Choose the skin from a gallery with pictures. Changing the skin keeps your texts and colours
+* New: Ready-made offers on "Add New": extended warranty, gift wrap, matching accessory, extra pack and priority handling
+* New: **Test mode**, a status next to Active and Draft: only store managers see the bump on the checkout
+* New: `{{price}}`, `{{regular_price}}`, `{{savings}}` and `{{savings_percent}}` in the headline, badge and description show the prices the shopper sees
+* New: Two more checkout positions: after the customer details and before the order summary
+* New: Orders and revenue of each bump on the dashboard
+* Fixed: On the classic checkout, bumps before the payment methods now appear and disappear when the address or the cart changes, without a reload
+* Fixed: Saving a bump while its Pro skin is not available no longer changes the skin and its colours
+* Fixed: When an offer has ended and is removed as the order is placed, the classic checkout now shows the new total right away
+* Fixed: Two messages of the block checkout could not be translated
+* Tested with WordPress 7.2, WooCommerce 11.4 and PHP 8.6. Your bumps, their look and their place on the checkout stay as they are
+* Developers: new filters `naxoorbu_skins`, `naxoorbu_offer_templates`, `naxoorbu_bump_products`, `naxoorbu_bump_product_settings`, `naxoorbu_bump_quantity` and `naxoorbu_can_offer_product`, action `naxoorbu_after_bump_content`, `naxoorbu.bumpExtras` and `naxoorbu.bumpGroup` for the block checkout (wp.hooks), and `Naxoorbu_Admin::save_bump()`
 
 = 1.2.0 =
 * New: "Go Pro" on the Plugins screen and an "Upgrade to Pro" button on the plugin's screens link to the Pro version's page (hidden while Pro is active)
@@ -210,6 +240,9 @@ Yes. Commonly used hooks include:
 * Developer hooks and filters for extensibility
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+New Minimal skin, skin gallery, ready-made offers, test mode, prices and savings in your texts, two more checkout positions and sales per bump. Existing bumps stay as they are.
 
 = 1.2.0 =
 The plugin moves to its own menu, Naxo Order Bump. Highlight words in your bump headline, offer single variations of variable products, a working "Replace" option, and support for multi-currency plugins and WooCommerce Subscriptions. Existing bumps keep their text and colours.

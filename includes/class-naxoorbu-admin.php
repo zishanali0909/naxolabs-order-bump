@@ -142,6 +142,10 @@ class Naxoorbu_Admin {
         if ( strpos( $hook, 'naxoorbu-edit' ) !== false ) {
             wp_enqueue_editor();
             wp_enqueue_media();
+            wp_enqueue_script( 'naxoorbu-skin-gallery', NAXOORBU_URL . 'admin/js/skin-gallery.js', [ 'naxoorbu-admin' ], filemtime( NAXOORBU_PATH . 'admin/js/skin-gallery.js' ), true );
+            // The preview of the newer skins is the real bump, with its real styles.
+            wp_enqueue_style( 'naxoorbu-frontend', NAXOORBU_URL . 'frontend/css/frontend.css', [], filemtime( NAXOORBU_PATH . 'frontend/css/frontend.css' ) );
+            Naxoorbu_Frontend::enqueue_parts_style( 'naxoorbu-frontend' );
         }
 
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only page routing
@@ -181,6 +185,7 @@ class Naxoorbu_Admin {
             'ajaxUrl'        => admin_url( 'admin-ajax.php' ),
             'nonce'          => wp_create_nonce( 'naxoorbu_admin_nonce' ),
             'currentSkin'    => $edit_meta['skin'] ?? 'skin1',
+            'skins'          => self::skins_for_script( $edit_meta['skin'] ?? '' ),
             'skin1BgColor'   => $edit_meta['skin1_bg_color'] ?? '#FFFDE7',
             'skin1TextColor' => $edit_meta['skin1_text_color'] ?? '#155724',
             'skin2BgColor'   => $edit_meta['skin2_bg_color'] ?? '#e8f7f9',
@@ -191,7 +196,9 @@ class Naxoorbu_Admin {
             'customImageUrl' => $custom_img_url,
             'imageType'      => $image_type,
             'maxProducts'    => self::get_max_products( $edit_id ),
+            'offerDescription' => Naxoorbu_Offer_Templates::current()['description'] ?? '',
             'i18n'           => [
+                'skins'          => __( 'Skin', 'naxolabs-order-bump' ),
                 'deleteConfirm'  => __( 'Delete this Order Bump?', 'naxolabs-order-bump' ),
                 'sampleName'     => __( 'Product name', 'naxolabs-order-bump' ),
                 'productAdded'   => __( 'Product added! Go to Design tab to set its description.', 'naxolabs-order-bump' ),
@@ -233,6 +240,26 @@ class Naxoorbu_Admin {
     }
 
     /**
+     * What the edit screen's scripts need to know about the skins.
+     *
+     * @since 1.3.0
+     * @param string $current Skin of the bump being edited.
+     * @return array[] slug => { thumb, layout, available }
+     */
+    private static function skins_for_script( $current ) {
+        $allowed = Naxoorbu_Skins::allowed();
+        $skins   = [];
+        foreach ( array_filter( array_unique( array_merge( $allowed, [ $current ] ) ) ) as $slug ) {
+            $skins[ $slug ] = [
+                'thumb'     => Naxoorbu_Skins::registry()[ $slug ]['thumb'] ?? '',
+                'layout'    => Naxoorbu_Skins::layout( $slug ),
+                'available' => in_array( $slug, $allowed, true ),
+            ];
+        }
+        return $skins;
+    }
+
+    /**
      * Render dashboard page — delegates to template.
      */
     public function render_dashboard() {
@@ -240,24 +267,15 @@ class Naxoorbu_Admin {
             'post_type'      => 'naxoorbu_order_bump',
             'posts_per_page' => -1,
             'post_status'    => [ 'publish', 'draft' ],
+            'orderby'        => Naxoorbu_Visibility::LIST_ORDER,
         ] );
         $active = count( array_filter( $bumps, fn( $b ) => $b->post_status === 'publish' ) );
-        $bump_revenue = $this->get_bump_revenue();
+
+        // Sales of each bump (bump ID => row); together, deleted bumps included, they are the total.
+        $bump_sales   = array_column( Naxoorbu_Order_Query::get_sales( [ 'group_by' => [ 'bump' ] ] ), null, 'bump_id' );
+        $bump_revenue = round( array_sum( array_column( $bump_sales, 'revenue' ) ), 4 );
 
         include NAXOORBU_PATH . 'admin/views/dashboard.php';
-    }
-
-    /**
-     * Total revenue generated from order bump items.
-     *
-     * Net revenue from paid orders (refunds subtracted), the same figure the
-     * analytics report uses — see Naxoorbu_Order_Query.
-     *
-     * @since 1.0.0
-     * @return float Total revenue from bump items.
-     */
-    private function get_bump_revenue() {
-        return Naxoorbu_Order_Query::get_totals()['revenue'];
     }
 
     /**
@@ -317,6 +335,12 @@ class Naxoorbu_Admin {
         $bump    = $edit_id ? get_post( $edit_id ) : null;
         $raw     = $edit_id ? ( get_post_meta( $edit_id, '_naxoorbu_settings', true ) ?: [] ) : [];
 
+        // A new bump can start from a ready-made offer.
+        $offer_template = Naxoorbu_Offer_Templates::current();
+        if ( $offer_template ) {
+            $raw = $offer_template['settings'];
+        }
+
         $defaults = [
             'products'             => [],
             'behaviour'            => 'add',
@@ -329,12 +353,6 @@ class Naxoorbu_Admin {
             'badge_text'           => 'Special Offer',
             'show_badge'           => 0,
             'show_original_price'  => 1,
-            'skin1_bg_color'       => '#FFFDE7',
-            'skin1_text_color'     => '#155724',
-            'skin2_bg_color'       => '#e8f7f9',
-            'skin2_text_color'     => '#155724',
-            'skin3_bg_color'       => '#eef4fe',
-            'skin3_text_color'     => '#155724',
             'show_product_image'   => 0,
             'image_type'           => 'product',
             'image_width'          => 96,
@@ -342,9 +360,10 @@ class Naxoorbu_Admin {
             'image_custom_url'     => '',
             'position'             => 'before_payment',
             'bump_status'          => 'publish',
+            'test_mode'            => 0,
             'skin'                 => 'skin1',
         ];
-        $meta = wp_parse_args( $raw, $defaults );
+        $meta = wp_parse_args( $raw, $defaults + self::color_defaults() );
 
         // Build saved products array
         $saved_products = [];
@@ -355,7 +374,7 @@ class Naxoorbu_Admin {
                 'id'            => $prod->get_id(),
                 'name'          => $prod->get_name(),
                 'price'         => $prod->get_price(),
-                'regular_price' => $prod->get_regular_price(),
+                'regular_price' => $prod instanceof WC_Product_Variable ? $prod->get_variation_regular_price( 'min' ) : $prod->get_regular_price(),
                 'discount'      => $p_data['discount'] ?? 0,
                 'discount_type' => $p_data['discount_type'] ?? 'percentage',
                 'qty'           => $p_data['qty'] ?? 1,
@@ -423,24 +442,54 @@ class Naxoorbu_Admin {
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- deeply sanitized by sanitize_settings()
         $settings = wp_unslash( $_POST['naxoorbu_settings'] ?? [] );
 
-        // Validate title
-        if ( empty( trim( $title ) ) ) {
-            $title = __( 'Order Bump', 'naxolabs-order-bump' );
+        $bump_id = self::save_bump( $bump_id, $title, $settings );
+        if ( ! $bump_id ) {
+            wp_die( esc_html__( 'The order bump could not be saved. Please try again.', 'naxolabs-order-bump' ), '', [ 'back_link' => true ] );
         }
 
+        // Redirect with status
+        $clean      = get_post_meta( $bump_id, '_naxoorbu_settings', true );
+        $active_tab = sanitize_key( $_POST['active_tab'] ?? 'design' );
+        /**
+         * Filter whether a saved bump still needs products, for the message after saving (e.g. not
+         * when its products are chosen automatically).
+         *
+         * @since 1.3.0
+         * @param bool $needs_products Whether no product was added.
+         * @param int  $bump_id        Bump ID.
+         */
+        $status     = apply_filters( 'naxoorbu_bump_needs_products', empty( $clean['products'] ), $bump_id ) ? 'saved_no_products' : 'saved';
+        wp_safe_redirect( admin_url( 'admin.php?page=naxoorbu-edit&edit=' . $bump_id . '&naxoorbu_status=' . $status . '&tab=' . $active_tab ) );
+        exit;
+    }
+
+    /**
+     * Save a bump, from the edit form or from an extension. The caller checks first who is asking
+     * and what is allowed: capability, nonce, can_create_bump() for a new bump, can_edit_bump().
+     *
+     * @since 1.3.0
+     * @param int    $bump_id  Bump ID, or 0 for a new bump.
+     * @param string $title    Title (unslashed).
+     * @param mixed  $settings Settings as the edit form sends them, see sanitize_settings().
+     * @return int Bump ID, or 0 when it could not be saved.
+     */
+    public static function save_bump( $bump_id, $title, $settings ) {
+        $title = trim( sanitize_text_field( $title ) );
         $clean = self::sanitize_settings( $settings, $bump_id );
 
-        // Save post
         $post_data = [
-            'post_title'  => $title,
+            'post_title'  => $title ? $title : __( 'Order Bump', 'naxolabs-order-bump' ),
             'post_type'   => 'naxoorbu_order_bump',
             'post_status' => $clean['bump_status'],
         ];
         if ( $bump_id ) {
             $post_data['ID'] = $bump_id;
-            wp_update_post( $post_data );
+            $bump_id         = wp_update_post( $post_data );
         } else {
             $bump_id = wp_insert_post( $post_data );
+        }
+        if ( ! $bump_id ) {
+            return 0;
         }
 
         update_post_meta( $bump_id, '_naxoorbu_settings', wp_slash( $clean ) ); // Meta functions unslash what they save.
@@ -453,24 +502,26 @@ class Naxoorbu_Admin {
          */
         do_action( 'naxoorbu_after_bump_saved', $bump_id, $clean );
 
-        // Redirect with status
-        $active_tab = sanitize_key( $_POST['active_tab'] ?? 'design' );
-        $status     = empty( $clean['products'] ) ? 'saved_no_products' : 'saved';
-        wp_safe_redirect( admin_url( 'admin.php?page=naxoorbu-edit&edit=' . $bump_id . '&naxoorbu_status=' . $status . '&tab=' . $active_tab ) );
-        exit;
+        return $bump_id;
     }
 
     /**
      * Sanitize bump settings, as sent by the edit form: a toggle is on when its key is present.
      * Also used by extensions that save bumps from elsewhere (e.g. Pro's import).
      *
+     * An existing bump never loses what this screen can't show at the moment (e.g. while Pro is off):
+     * a skin that isn't available and colours missing from the form keep their saved value, and saved
+     * settings this version doesn't know stay as they are.
+     *
      * @since 1.2.0
      * @param mixed $settings Raw settings (unslashed).
-     * @param int   $bump_id  Bump ID (0 for a new bump), for its product limit.
+     * @param int   $bump_id  Bump ID (0 for a new bump), for its product limit and saved settings.
      * @return array Clean settings, every field set.
      */
     public static function sanitize_settings( $settings, $bump_id = 0 ) {
         $settings = is_array( $settings ) ? $settings : [];
+        $saved    = $bump_id ? get_post_meta( $bump_id, '_naxoorbu_settings', true ) : [];
+        $saved    = is_array( $saved ) ? $saved : [];
 
         // Lists hold single values (products hold field maps); every other field is a single value.
         // A value of the wrong type (e.g. from a tampered form) is dropped, so it falls back to its default.
@@ -498,14 +549,10 @@ class Naxoorbu_Admin {
         $clean['show_original_price'] = isset( $settings['show_original_price'] ) ? 1 : 0;
         $clean['show_product_image']  = isset( $settings['show_product_image'] ) ? 1 : 0;
 
-        // Colors — with fallback defaults
-        $clean['skin1_bg_color']   = sanitize_hex_color( $settings['skin1_bg_color'] ?? '#FFFDE7' ) ?: '#FFFDE7';
-        $clean['skin1_text_color'] = sanitize_hex_color( $settings['skin1_text_color'] ?? '#155724' ) ?: '#155724';
-        $clean['skin2_bg_color']   = sanitize_hex_color( $settings['skin2_bg_color'] ?? '#e8f7f9' ) ?: '#e8f7f9';
-        $clean['skin2_text_color'] = sanitize_hex_color( $settings['skin2_text_color'] ?? '#155724' ) ?: '#155724';
-        $clean['skin3_bg_color']   = sanitize_hex_color( $settings['skin3_bg_color'] ?? '#eef4fe' ) ?: '#eef4fe';
-        $clean['skin3_text_color'] = sanitize_hex_color( $settings['skin3_text_color'] ?? '#155724' ) ?: '#155724';
-        $clean['highlight_color']  = sanitize_hex_color( $settings['highlight_color'] ?? '#E15334' ) ?: '#E15334';
+        // Colors — one missing from the form keeps its saved value, else the default
+        foreach ( self::color_defaults() as $key => $default ) {
+            $clean[ $key ] = sanitize_hex_color( (string) ( $settings[ $key ] ?? $saved[ $key ] ?? $default ) ) ?: $default;
+        }
 
         // Image settings — clamped values
         $clean['image_type']       = in_array( $settings['image_type'] ?? '', [ 'product', 'custom' ], true ) ? $settings['image_type'] : 'product';
@@ -514,10 +561,18 @@ class Naxoorbu_Admin {
         $clean['image_custom_url'] = esc_url_raw( $settings['image_custom_url'] ?? '' );
 
         // Layout & skin — whitelist values
-        $clean['position']    = in_array( $settings['position'] ?? '', [ 'before_payment', 'after_payment' ], true ) ? $settings['position'] : 'before_payment';
-        $allowed_skins = apply_filters( 'naxoorbu_allowed_skins', array( 'skin1', 'skin2' ) );
-		$clean['skin']        = in_array( $settings['skin'] ?? '', $allowed_skins, true ) ? $settings['skin'] : 'skin1';
+        // A position added in 1.3.0 has its own key; `position` stays one that older versions know.
+        $position                   = Naxoorbu_Frontend::get_position( $settings );
+        $is_old_position            = in_array( $position, [ 'before_payment', 'after_payment' ], true );
+        $clean['position']          = $is_old_position ? $position : 'before_payment';
+        $clean['checkout_position'] = $is_old_position ? '' : $position;
+        $saved_skin           = (string) ( $saved['skin'] ?? '' );
+        $skin                 = (string) ( $settings['skin'] ?? $saved_skin );
+        // A skin that isn't available now stays on a bump that already has it; the store shows Skin 1 meanwhile.
+        $clean['skin']        = in_array( $skin, Naxoorbu_Skins::allowed(), true ) || ( '' !== $skin && $skin === $saved_skin ) ? $skin : 'skin1';
         $clean['bump_status'] = in_array( $settings['bump_status'] ?? '', [ 'publish', 'draft' ], true ) ? $settings['bump_status'] : 'publish';
+        // Test mode is a draft that store managers see; older versions treat it as a normal draft.
+        $clean['test_mode']   = 'draft' === $clean['bump_status'] && ! empty( $settings['test_mode'] ) ? 1 : 0;
 
         // Trigger rules
         $clean['trigger_type']         = in_array( $settings['trigger_type'] ?? '', [ 'all', 'specific_product', 'category', 'minimum_order' ], true ) ? $settings['trigger_type'] : 'all';
@@ -551,7 +606,22 @@ class Naxoorbu_Admin {
             ];
         }
 
-        return $clean;
+        // Saved settings this version doesn't know (e.g. after a downgrade) stay; unknown form fields don't.
+        return $clean + $saved;
+    }
+
+    /**
+     * Color settings of a bump, with their defaults.
+     *
+     * @since 1.3.0
+     * @return string[] Setting => hex color.
+     */
+    private static function color_defaults() {
+        return Naxoorbu_Skins::color_settings() + [
+            'skin3_bg_color'   => '#eef4fe',
+            'skin3_text_color' => '#155724',
+            'highlight_color'  => '#E15334',
+        ];
     }
 
     /**

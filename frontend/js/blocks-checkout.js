@@ -34,6 +34,7 @@
     var ajaxUrl = settingsData.ajaxUrl || '';
     var nonce   = settingsData.nonce || '';
     var storeApiNamespace = settingsData.storeApiNamespace || '';
+    var i18n    = settingsData.i18n || {};
 
     // Impressions are only sent when something records them (e.g. Pro Analytics), and once
     // per bump per page: the server counts one impression per bump per visitor session.
@@ -58,7 +59,17 @@
         );
     }
 
-    if (!bumps.length || (!useInnerBlocks && !OrderMetaSlot)) {
+    // Bumps after the customer details have a place of their own in the form. It is only there when a
+    // bump uses it, and may be missing (e.g. a theme's own checkout): they then show in the order summary.
+    var hasCustomerPlace = !!registerCheckoutBlock && bumps.some(function (bump) { return bump.position === 'after_customer'; }) && !!document.querySelector('[data-block-name="naxolabs-order-bump/order-bumps"][data-position="after_customer"]');
+
+    // Whether a bump shows in the checkout form (else in the order summary), so it is on the page once.
+    function showsInForm(bump) {
+        if (bump.position === 'after_customer') return hasCustomerPlace;
+        return bump.position === 'before_order_review' ? false : useInnerBlocks;
+    }
+
+    if (!bumps.length || (!useInnerBlocks && !hasCustomerPlace && !OrderMetaSlot)) {
         // No bumps or no slot available — exit silently
         return;
     }
@@ -71,37 +82,36 @@
     }
 
     /* ═══════════════════════════════════════════════
-       Helper: Add/remove a bump product.
+       Helper: Add/remove a bump product, or change its quantity
+       ( action: 'add', 'remove' or 'quantity' ).
        Uses the Store API cart/extensions endpoint via
        extensionCartUpdate(), which also updates the
        checkout's cart store (items + totals) itself.
        Older WooCommerce without extensionCartUpdate falls
        back to admin-ajax + store invalidation.
     ═══════════════════════════════════════════════ */
-    function updateBumpInCart(adding, bump, product) {
+    function updateBumpInCart(action, bump, product, choice) {
+        var qty  = choice.qty || product.qty || 1;
+        var args = action === 'add' && choice.args ? choice.args : null;
+
         if (extensionCartUpdate && storeApiNamespace) {
-            return extensionCartUpdate({
-                namespace: storeApiNamespace,
-                data: {
-                    action: adding ? 'add' : 'remove',
-                    product_id: product.id,
-                    bump_id: bump.id,
-                    qty: product.qty || 1
-                }
-            });
+            var data = { action: action, product_id: product.id, bump_id: bump.id, qty: qty };
+            if (args) data.args = args;
+            return extensionCartUpdate({ namespace: storeApiNamespace, data: data });
         }
 
         var formData = new FormData();
-        formData.append('action', adding ? 'naxoorbu_add_to_cart' : 'naxoorbu_remove_from_cart');
+        formData.append('action', { add: 'naxoorbu_add_to_cart', remove: 'naxoorbu_remove_from_cart', quantity: 'naxoorbu_update_quantity' }[action]);
         formData.append('product_id', product.id);
         formData.append('bump_id', bump.id);
-        formData.append('qty', product.qty || 1);
+        formData.append('qty', qty);
         formData.append('nonce', nonce);
+        Object.keys(args || {}).forEach(function (name) { formData.append('args[' + name + ']', args[name]); });
 
         return fetch(ajaxUrl, { method: 'POST', body: formData })
             .then(function (r) { return r.json(); })
             .then(function (res) {
-                if (!res.success) throw new Error(res.data && res.data.message ? res.data.message : 'Request failed');
+                if (!res.success) throw new Error(res.data && res.data.message ? res.data.message : (i18n.requestFailed || 'Something went wrong.'));
                 var dispatch = wp.data.dispatch(CART_STORE);
                 if (dispatch && dispatch.invalidateResolutionForStore) {
                     dispatch.invalidateResolutionForStore();
@@ -134,12 +144,92 @@
         document.body.dispatchEvent(new CustomEvent('naxoorbu_bump_toggled', { bubbles: true, detail: detail }));
     }
 
+    /**
+     * What extensions add at the end of a bump, e.g. a countdown (PHP: naxoorbu_after_bump_content).
+     * Filter `naxoorbu.bumpExtras`: ( elements, { bump, product, placement, checked, loading, cartItem, choice, choose } ).
+     *
+     * choose( choice, what ) keeps what the shopper chose in the bump: { args: { name: value }, qty: number,
+     * ready: false while a choice is missing, product: values shown instead of the product's own (prices,
+     * image) }. With what = 'options' or 'quantity' a bump that is in the cart is updated too.
+     */
+    function BumpExtras(props) {
+        var extras = wp.hooks && wp.hooks.applyFilters ? wp.hooks.applyFilters('naxoorbu.bumpExtras', [], props) : [];
+        return Array.isArray(extras) && extras.length
+            ? el.apply(null, [wp.element.Fragment, null].concat(extras))
+            : null;
+    }
+
+    /* ═══════════════════════════════════════════════
+       "Parts" layout: the one markup of all newer skins, the same structure as
+       render_parts_bump() in class-naxoorbu-frontend.php. Change both together.
+    ═══════════════════════════════════════════════ */
+    function PartsBump(props) {
+        var bump = props.bump, product = props.product, parts = bump.parts;
+        var classes = parts.classes || [];
+        var inputId = 'naxoorbu-bump-' + bump.id + '-' + product.id + '-' + props.placement + '-block';
+        var text = el('div', { className: 'naxoorbu-bump-description', dangerouslySetInnerHTML: { __html: product.description || '' } });
+        var style = { '--naxoorbu-highlight': bump.highlight_color || '#E15334' };
+        Object.keys(parts.vars || {}).forEach(function (name) { style[name] = parts.vars[name]; });
+
+        return el('div', {
+            className: ['naxoorbu-bump-wrap', 'naxoorbu-layout-parts', 'naxoorbu-skin-' + bump.skin].concat(classes)
+                .concat(props.checked ? 'naxoorbu-bump-is-added' : [], props.badge ? 'naxoorbu-has-badge' : [], props.loading ? 'naxoorbu-bump-loading-state' : []).join(' '),
+            style: style,
+            'aria-busy': props.loading ? 'true' : null,
+            'data-product-id': product.id,
+            'data-qty': product.qty,
+            'data-bump-id': bump.id,
+            'data-bump-name': bump.title || '',
+            'data-name': product.name,
+            'data-price': product.final_price
+        },
+            props.badge ? el('div', { className: 'naxoorbu-bump-badge' }, props.badge) : null,
+            (bump.show_product_image && product.image && classes.indexOf('naxoorbu-media-none') === -1)
+                ? el('div', { className: 'naxoorbu-part-media' }, el('img', { src: product.image, alt: product.name }))
+                : null,
+            el('div', { className: 'naxoorbu-part-main' },
+                el('label', { className: 'naxoorbu-part-title', htmlFor: inputId },
+                    el('span', { className: 'naxoorbu-bump-headline-text', dangerouslySetInnerHTML: { __html: props.headline } })
+                ),
+                product.description && parts.labels.details
+                    ? el('details', { className: 'naxoorbu-part-details' }, el('summary', null, parts.labels.details), text)
+                    : text
+            ),
+            el('div', { className: 'naxoorbu-part-price', id: inputId + '-price' },
+                el('div', { className: 'naxoorbu-bump-prices' },
+                    (bump.show_original_price && product.regular_price > product.final_price)
+                        ? el('del', { className: 'naxoorbu-price-orig' }, product.regular_html)
+                        : null,
+                    el('span', { className: 'naxoorbu-price-final' }, product.final_price_html)
+                )
+            ),
+            el('label', { className: 'naxoorbu-part-control' },
+                el('input', {
+                    type: 'checkbox', id: inputId, className: 'naxoorbu-bump-checkbox', checked: props.checked,
+                    disabled: props.blocked, 'aria-describedby': inputId + '-price', onChange: props.onToggle
+                }),
+                el('span', { className: 'naxoorbu-bump-checkmark', 'aria-hidden': 'true' }),
+                el('span', { className: 'naxoorbu-part-control-label' },
+                    el('span', { className: 'naxoorbu-part-add' }, parts.labels.add),
+                    el('span', { className: 'naxoorbu-part-added' }, parts.labels.added)
+                )
+            ),
+            BumpExtras(props),
+            props.error ? el('div', { className: 'naxoorbu-bump-error', role: 'alert' }, props.error) : null
+        );
+    }
+
     /* ═══════════════════════════════════════════════
        Single Product Bump Component
     ═══════════════════════════════════════════════ */
     function SingleProductBump(props) {
         var bump    = props.bump;
-        var product = props.product;
+
+        // What the shopper chose, see BumpExtras().
+        var choiceArr = useState(null);
+        var choice    = choiceArr[0] || {};
+        var product   = choice.product ? Object.assign({}, props.product, choice.product) : props.product;
+        var ready     = choice.ready === undefined ? !product.needs_choice : choice.ready;
 
         var stateArr = useState(false);
         var checked  = stateArr[0];
@@ -149,15 +239,21 @@
         var loading = loadArr[0];
         var setLoading = loadArr[1];
 
+        var errorArr = useState('');
+        var error    = errorArr[0];
+        var setError = errorArr[1];
+
         // Keep the checkbox in sync with the live cart (e.g. item already added on an earlier visit).
         // Only items added from this bump count; the same product bought at its normal price does not.
-        var inCart = useSelect(function (select) {
+        // The offered product can be a variable one, with the chosen variation in the cart (offer_id).
+        var cartItem = useSelect(function (select) {
             var data = select(CART_STORE).getCartData();
-            return !!(data && data.items && data.items.some(function (item) {
+            return (data && data.items && data.items.filter(function (item) {
                 var ext = item.extensions ? item.extensions[storeApiNamespace] : null;
-                return item.id === product.id && !!ext && ext.bump_id === bump.id;
-            }));
+                return !!ext && ext.bump_id === bump.id && (ext.offer_id || item.id) === product.id;
+            })[0]) || null;
         }, [product.id, bump.id]);
+        var inCart = !!cartItem;
 
         useEffect(function () {
             if (!loading) setChecked(inCart);
@@ -169,7 +265,7 @@
         var bgColor  = bump.bg_color || '#FFFDE7';
         var txtColor = bump.text_color || '#155724';
         var badgeText = product.badge_text || bump.badge_text;
-        var showBadge = (product.show_badge || bump.show_badge) && badgeText;
+        var showBadge = (product.show_badge || bump.show_badge) && badgeText && !product.hide_badge;
         var showOrig  = bump.show_original_price;
         var showImg   = bump.show_product_image;
         var imgPos    = bump.image_position || 'left';
@@ -180,7 +276,7 @@
 
         // Track impression on mount
         useEffect(function () {
-            if (!trackImpressions || trackedBumps[bump.id]) return;
+            if (!trackImpressions || bump.test || trackedBumps[bump.id]) return;
             trackedBumps[bump.id] = true;
 
             var formData = new FormData();
@@ -193,13 +289,14 @@
 
         // Toggle handler (loading flag blocks double-clicks while a request is in flight)
         function handleToggle() {
-            if (loading) return;
+            if (loading || (!ready && !checked)) return;
             setLoading(true);
+            setError('');
 
             var newChecked = !checked;
             setChecked(newChecked); // Optimistic UI
 
-            updateBumpInCart(newChecked, bump, product)
+            updateBumpInCart(newChecked ? 'add' : 'remove', bump, product, choice)
                 .then(function () {
                     setLoading(false);
                     emitToggled({
@@ -209,16 +306,45 @@
                         productId: product.id,
                         name: product.name,
                         price: product.final_price,
-                        quantity: product.qty || 1,
+                        quantity: choice.qty || product.qty || 1,
                         placement: props.placement || 'checkout'
                     });
                 })
-                .catch(function () {
+                .catch(function (e) {
                     // Revert on failure
                     setLoading(false);
+                    setError((e && e.message) || i18n.requestFailed || 'Something went wrong.');
                     setChecked(!newChecked);
                 });
         }
+
+        // An extension changed what the bump adds, see BumpExtras().
+        function choose(changes, what) {
+            var next = Object.assign({}, choice, changes);
+            choiceArr[1](next);
+            if (!what || !inCart || loading || next.ready === false) return;
+            setLoading(true);
+            setError('');
+            updateBumpInCart(what === 'quantity' ? 'quantity' : 'add', bump, product, next)
+                .then(function () { setLoading(false); })
+                .catch(function (e) {
+                    setLoading(false);
+                    setError((e && e.message) || i18n.requestFailed || 'Something went wrong.');
+                });
+        }
+        var blocked = !ready && !checked ? true : null;
+        var extension = { cartItem: cartItem, choice: choice, choose: choose };
+
+        if (layout === 'parts' && bump.parts) {
+            return el(PartsBump, Object.assign({
+                bump: bump, product: product, placement: props.placement || 'checkout', headline: headline, blocked: blocked,
+                badge: showBadge ? badgeText : '', checked: checked, loading: loading, error: error, onToggle: handleToggle
+            }, extension));
+        }
+
+        var extrasEl = BumpExtras(Object.assign({ bump: bump, product: product, placement: props.placement || 'checkout', checked: checked, loading: loading }, extension));
+        // Skins 1 to 3 have no place for a message: it goes below what an extension added.
+        var errorEl = extrasEl && error ? el('div', { className: 'naxoorbu-bump-error', role: 'alert' }, error) : null;
 
         // Price display
         var priceEl = el('div', { className: 'naxoorbu-bump-prices', style: { marginLeft: 'auto', whiteSpace: 'nowrap' } },
@@ -251,7 +377,7 @@
             style: { display: loading ? 'flex' : 'none' }
         },
             el('div', { className: 'naxoorbu-bump-spinner' }),
-            el('span', null, 'Updating order...')
+            el('span', null, i18n.updating || 'Updating order...')
         );
 
         // Skin colors as CSS variables on the wrapper, like the classic checkout (used by Pro skins).
@@ -291,12 +417,14 @@
                         style: { display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', flex: 1, margin: 0 },
                         onClick: function (e) { e.preventDefault(); handleToggle(); }
                     },
-                        el('input', { type: 'checkbox', className: 'naxoorbu-bump-checkbox', checked: checked, readOnly: true }),
+                        el('input', { type: 'checkbox', className: 'naxoorbu-bump-checkbox', checked: checked, readOnly: true, disabled: blocked }),
                         el('span', { className: 'naxoorbu-bump-checkmark' }),
                         el('span', { style: { fontSize: '14px', fontWeight: 700, color: txtColor }, dangerouslySetInnerHTML: { __html: headline } })
                     ),
                     priceEl
                 ),
+                extrasEl,
+                errorEl,
                 loadingEl
             );
         }
@@ -328,7 +456,7 @@
                     style: { display: 'inline-flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0, cursor: 'pointer', margin: 0, padding: 0, fontWeight: 'normal' },
                     onClick: function (e) { e.preventDefault(); handleToggle(); }
                 },
-                    el('input', { type: 'checkbox', className: 'naxoorbu-bump-checkbox', checked: checked, readOnly: true }),
+                    el('input', { type: 'checkbox', className: 'naxoorbu-bump-checkbox', checked: checked, readOnly: true, disabled: blocked }),
                     el('span', { className: 'naxoorbu-bump-checkmark' }),
                     el('span', { className: 'naxoorbu-bump-headline-text', dangerouslySetInnerHTML: { __html: headline } })
                 ),
@@ -343,6 +471,8 @@
                     )
                     : product.description ? el('div', { className: 'naxoorbu-bump-description', dangerouslySetInnerHTML: { __html: product.description } }) : null
             ) : null,
+            extrasEl,
+            errorEl,
             loadingEl
         );
     }
@@ -395,12 +525,14 @@
             // Without the Store API data (very old WooCommerce), fall back to showing all bumps.
             if (visible !== null && !visible[bump.id]) return;
             if (position && (bump.position || 'before_payment') !== position) return;
+            if (placement === 'checkout' && showsInForm(bump) !== !!position) return;
             if ((bump.placements || ['checkout']).indexOf(placement) === -1) return;
 
+            var offers = [];
             bump.products.forEach(function (product, idx) {
                 if (visible !== null && visible[bump.id].indexOf(product.id) === -1) return;
 
-                elements.push(
+                offers.push(
                     el(SingleProductBump, {
                         key: bump.id + '-' + idx,
                         bump: bump,
@@ -409,6 +541,13 @@
                     })
                 );
             });
+            if (bump.test && offers.length) {
+                elements.push(el('div', { key: bump.id + '-test', className: 'naxoorbu-test-label' }, i18n.testMode || 'Test mode'));
+            }
+            // Extensions can put the products of one bump in an element of their own, e.g. a slider
+            // (PHP: naxoorbu_bump_html). Filter `naxoorbu.bumpGroup`: ( elements, { bump, placement } ).
+            var group = wp.hooks && wp.hooks.applyFilters ? wp.hooks.applyFilters('naxoorbu.bumpGroup', offers, { bump: bump, placement: placement }) : offers;
+            elements = elements.concat(group);
         });
 
         // Always render the wrapper, even when empty: frontend.js treats it as the signal
@@ -424,7 +563,7 @@
        the order summary slot (default). The cart block's
        order summary always uses the slot.
     ═══════════════════════════════════════════════ */
-    if (useInnerBlocks) {
+    if (useInnerBlocks || hasCustomerPlace) {
         registerCheckoutBlock({
             metadata: {
                 name: 'naxolabs-order-bump/order-bumps',
@@ -440,7 +579,7 @@
     // The slot passes its context ('woocommerce/cart' or 'woocommerce/checkout') to its fills.
     function OrderMetaBumps(props) {
         var placement = props && props.context === 'woocommerce/cart' ? 'cart' : 'checkout';
-        if (placement === 'checkout' && useInnerBlocks) return null;
+        if (placement === 'checkout' && bumps.every(showsInForm)) return null;
         return el(OrderBumpBlockComponent, { placement: placement });
     }
 

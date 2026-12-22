@@ -27,15 +27,65 @@ class Naxoorbu_Visibility {
     const CACHE_KEY = 'naxoorbu_published_bumps';
 
     /**
-     * All published bumps with their settings (cached for 5 minutes, cleared on save/delete).
+     * Order of bumps in every list: the owner's own order, then the newest first. Bumps nobody
+     * moved all have `menu_order` 0, so those stay newest first. Bumps made in the same second (e.g.
+     * by an import) are listed by ID, as the database did before.
+     *
+     * @since 1.3.0
+     */
+    const LIST_ORDER = [ 'menu_order' => 'ASC', 'date' => 'DESC', 'ID' => 'DESC' ];
+
+    /**
+     * All bumps that are on for the current visitor, with their settings: the published ones and,
+     * for store managers only, those in test mode.
+     *
+     * @return array List of [ 'id' => int, 'meta' => array ], plus 'test' => true for test mode.
+     */
+    public static function get_published_bumps() {
+        return array_merge( self::get_cached_bumps(), self::get_test_bumps() );
+    }
+
+    /**
+     * Whether a bump is in test mode: a draft that store managers see on the store.
+     *
+     * @since 1.3.0
+     * @param int $bump_id Bump ID.
+     * @return bool
+     */
+    public static function is_test_bump( $bump_id ) {
+        if ( 'draft' !== get_post_status( $bump_id ) || 'naxoorbu_order_bump' !== get_post_type( $bump_id ) ) return false;
+        $meta = get_post_meta( $bump_id, '_naxoorbu_settings', true );
+        return is_array( $meta ) && ! empty( $meta['test_mode'] );
+    }
+
+    /**
+     * Bumps in test mode, for store managers. Never cached together with the published ones,
+     * so they can't reach a shopper.
+     *
+     * @since 1.3.0
+     * @return array As get_published_bumps().
+     */
+    private static function get_test_bumps() {
+        if ( ! current_user_can( 'manage_woocommerce' ) ) return [];
+
+        $data = [];
+        foreach ( get_posts( [ 'post_type' => 'naxoorbu_order_bump', 'post_status' => 'draft', 'posts_per_page' => -1, 'orderby' => self::LIST_ORDER ] ) as $bump ) {
+            if ( ! self::is_test_bump( $bump->ID ) ) continue;
+            $data[] = [ 'id' => $bump->ID, 'meta' => get_post_meta( $bump->ID, '_naxoorbu_settings', true ), 'test' => true ];
+        }
+        return $data;
+    }
+
+    /**
+     * Published bumps with their settings (cached for 5 minutes, cleared on save/delete).
      *
      * @return array List of [ 'id' => int, 'meta' => array ].
      */
-    public static function get_published_bumps() {
+    private static function get_cached_bumps() {
         $cached = get_transient( self::CACHE_KEY );
         if ( false !== $cached ) return $cached;
 
-        $all  = get_posts( [ 'post_type' => 'naxoorbu_order_bump', 'post_status' => 'publish', 'posts_per_page' => -1 ] );
+        $all  = get_posts( [ 'post_type' => 'naxoorbu_order_bump', 'post_status' => 'publish', 'posts_per_page' => -1, 'orderby' => self::LIST_ORDER ] );
         $data = [];
         foreach ( $all as $bump ) {
             $meta = get_post_meta( $bump->ID, '_naxoorbu_settings', true );
@@ -45,6 +95,30 @@ class Naxoorbu_Visibility {
 
         set_transient( self::CACHE_KEY, $data, 5 * MINUTE_IN_SECONDS );
         return $data;
+    }
+
+    /**
+     * Products a bump offers to the current shopper. Everything a shopper sees or adds goes through
+     * here, so the checkout, the cart check and the discount agree on them.
+     *
+     * @since 1.3.0
+     * @param int   $bump_id Bump ID.
+     * @param mixed $meta    Bump settings.
+     * @return array[] List of { id, discount, discount_type, qty, description }.
+     */
+    public static function get_bump_products( $bump_id, $meta ) {
+        $products = is_array( $meta ) ? (array) ( $meta['products'] ?? [] ) : [];
+        /**
+         * Filter the products a bump offers to the current shopper (e.g. chosen from the cart). It
+         * runs several times on a page and again when the shopper adds one, so it must give the
+         * same products each time.
+         *
+         * @since 1.3.0
+         * @param array[] $products Products saved in the bump.
+         * @param int     $bump_id  Bump ID.
+         * @param mixed   $meta     Bump settings.
+         */
+        return array_filter( (array) apply_filters( 'naxoorbu_bump_products', $products, (int) $bump_id, $meta ), 'is_array' );
     }
 
     /**
@@ -75,7 +149,7 @@ class Naxoorbu_Visibility {
         $replaced   = Naxoorbu_Cart::replaced_by( $bump_data['meta'] ?? [] ); // Leave the cart if a "Replace" bump is ticked.
 
         $ids = [];
-        foreach ( (array) ( $bump_data['meta']['products'] ?? [] ) as $bp ) {
+        foreach ( self::get_bump_products( $bump_id, $bump_data['meta'] ?? [] ) as $bp ) {
             $pid = intval( $bp['id'] ?? 0 );
             if ( ! $pid ) continue;
             $in_cart = self::has_bump_item_in_cart( $bump_id, $pid );
@@ -85,7 +159,7 @@ class Naxoorbu_Visibility {
             // would not allow in this cart would empty it, so neither is offered.
             if ( ! $in_cart ) {
                 $product = wc_get_product( $pid );
-                if ( ! $product || ! Naxoorbu_Cart::can_offer( $product ) || ! Naxoorbu_Cart::fits_cart( $product, $replaced ) ) continue;
+                if ( ! $product || ! Naxoorbu_Cart::can_offer( $product, $bump_id ) || ! Naxoorbu_Cart::fits_cart( $product, $replaced ) ) continue;
             }
             $ids[] = $pid;
         }

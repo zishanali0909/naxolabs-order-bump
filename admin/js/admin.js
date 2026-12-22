@@ -42,6 +42,7 @@ jQuery(function($) {
     $('#naxoorbu-bump-status-top').on('change', function() {
         var isActive = $(this).is(':checked');
         $('#naxoorbu-status-field').val(isActive ? 'publish' : 'draft');
+        $('#naxoorbu-test-mode').prop('hidden', isActive);
         $('#naxoorbu-status-label').text(isActive ? (naxoorbuAdmin.i18n.active || 'Active') : (naxoorbuAdmin.i18n.inactive || 'Inactive'));
     });
 
@@ -229,17 +230,73 @@ jQuery(function($) {
         var preview = $('#naxoorbu-preview-bump')[0];
         if (!preview) return; // Only the edit screen has the preview; this script runs on every plugin screen.
 
-        preview.className = preview.className.replace(/naxoorbu-preview-skin\w+/g, '').trim();
-        $(preview).addClass('naxoorbu-preview-' + skin);
-        if (skin === 'skin2') {
-            $('#naxoorbu-colors-skin1').hide();
-            $('#naxoorbu-colors-skin2').css('display', 'flex');
-        } else {
-            $('#naxoorbu-colors-skin1').css('display', 'flex');
-            $('#naxoorbu-colors-skin2').hide();
+        var info = (naxoorbuAdmin.skins || {})[skin];
+        if (info && !info.available) skin = 'skin1'; // As the store shows it.
+
+        $('[id^="naxoorbu-colors-"]').hide();
+        $('#naxoorbu-colors-' + skin).css('display', 'flex');
+
+        // Newer skins: the real bump. Skins 1 to 3 keep their own preview.
+        var parts = isPartsSkin(skin);
+        $(preview).toggle(!parts);
+        $('#naxoorbu-preview-parts').prop('hidden', !parts);
+        if (parts) {
+            refreshPartsPreview();
+            return;
         }
+
+        preview.className = preview.className.replace(/naxoorbu-preview-(?!bump)\w+/g, '').trim();
+        $(preview).addClass('naxoorbu-preview-' + skin);
         naxoorbuUpdatePreviewColors(skin);
     }
+
+    /* ═══════════════════════════════════════
+       PREVIEW OF THE NEWER SKINS
+       The server prints the bump from the fields as they are now (nothing is saved).
+    ═══════════════════════════════════════ */
+    var previewTimer, previewRequest;
+
+    function isPartsSkin(skin) {
+        return ((naxoorbuAdmin.skins || {})[skin] || {}).layout === 'parts';
+    }
+
+    function refreshPartsPreview() {
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(function() {
+            var form = document.getElementById('naxoorbu-edit-form');
+            if (!form) return;
+            if (typeof tinyMCE !== 'undefined') tinyMCE.triggerSave();
+            // Skins 1 to 3 only need the server when a text has price tags.
+            var texts = $('[name="naxoorbu_settings[headline]"], [name="naxoorbu_settings[badge_text]"], .naxoorbu-desc-panel textarea').map(function() { return this.value; }).get().join(' ');
+            if (!isPartsSkin($('select[name="naxoorbu_settings[skin]"]').val()) && !/\{\{(regular_)?price\}\}|\{\{savings/.test(texts)) return;
+
+            var data = new FormData(form);
+            data.set('action', 'naxoorbu_preview_bump');
+            data.set('preview_product', $('.naxoorbu-desc-switch-btn.naxoorbu-switch-active').data('index') || 0);
+            if (previewRequest) previewRequest.abort();
+            previewRequest = $.ajax({ url: naxoorbuAdmin.ajaxUrl, method: 'POST', data: data, processData: false, contentType: false }).done(function(res) {
+                if (!res || !res.success) return;
+                if (res.data.html) {
+                    $('#naxoorbu-preview-parts').html(res.data.html);
+                } else {
+                    $('#naxoorbu-preview-headline-text, #naxoorbu-preview-cta-row .naxoorbu-preview-cta-text').html(res.data.texts.headline);
+                    $('#naxoorbu-preview-badge').text(res.data.texts.badge).toggle(res.data.texts.badge !== '');
+                    if (res.data.texts.description) $('#naxoorbu-preview-desc-text').html(res.data.texts.description);
+                }
+            });
+        }, 300);
+    }
+
+    $('#naxoorbu-edit-form').on('input change', ':input', function() {
+        if (!$(this).closest('#naxoorbu-preview-parts').length) refreshPartsPreview();
+    }).on('click', '.naxoorbu-desc-switch-btn, .naxoorbu-imgtype-btn, .naxoorbu-remove-product', refreshPartsPreview);
+
+    // Tick the preview to see how the bump looks when added.
+    $(document).on('change', '#naxoorbu-preview-parts .naxoorbu-bump-checkbox', function() {
+        $(this).closest('.naxoorbu-bump-wrap').toggleClass('naxoorbu-bump-is-added', this.checked);
+    });
+
+    refreshPartsPreview(); // Fill in the price tags of a saved bump.
 
     // Init skin preview
     var initSkin = (typeof naxoorbuAdmin !== 'undefined' && naxoorbuAdmin.currentSkin) ? naxoorbuAdmin.currentSkin : ($('select[name="naxoorbu_settings[skin]"]').val() || 'skin1');
@@ -466,6 +523,7 @@ jQuery(function($) {
         syncDesignTabProducts();
         naxoorbuUpdateOverlapBadges();
         showNotice(naxoorbuAdmin.i18n.productAdded || 'Product added!', 'info');
+        $(document).trigger('naxoorbu_product_added', [p]); // For extensions.
     }
 
     /* ── REMOVE PRODUCT ── */
@@ -634,7 +692,7 @@ jQuery(function($) {
         var frame = wp.media({ title: 'Select Image', multiple: false, library: { type: 'image' } });
         frame.on('select', function() {
             var url = frame.state().get('selection').first().toJSON().url;
-            $('#naxoorbu-custom-img-url').val(url);
+            $('#naxoorbu-custom-img-url').val(url).trigger('input');
         });
         frame.open();
     });
@@ -698,6 +756,8 @@ jQuery(function($) {
                 var display = idx === 0 ? 'display:block;' : 'display:none;';
                 $editorsWrap.append('<div id="' + panelId + '" class="naxoorbu-desc-panel" style="' + display + '"><textarea id="' + editorId + '" name="naxoorbu_settings[products][' + idx + '][description]" rows="8" style="width:100%;min-height:180px;"></textarea></div>');
 
+                document.getElementById(editorId).value = naxoorbuAdmin.offerDescription || ''; // Text of the ready-made offer.
+
                 // Initialize TinyMCE on the new textarea
                 if (typeof wp !== 'undefined' && wp.editor) {
                     wp.editor.initialize(editorId, {
@@ -750,6 +810,7 @@ jQuery(function($) {
        TINYMCE LIVE PREVIEW
     ═══════════════════════════════════════ */
     function naxoorbuSyncDescToPreview(editorId) {
+        refreshPartsPreview();
         var descTextEl = document.getElementById('naxoorbu-preview-desc-text');
         if (!descTextEl) return;
         var content = '';

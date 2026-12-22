@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Naxolabs Order Bump 1.2.0\n"
+"Project-Id-Version: Naxolabs Order Bump 1.3.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/naxolabs-order-bump\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-07T19:19:06+00:00\n"
+"POT-Creation-Date: 2026-12-22T17:00:55+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: naxolabs-order-bump\n"
@@ -84,13 +84,13 @@ msgstr ""
 
 #: admin/views/dashboard.php:69
 #: admin/views/edit-bump.php:46
-#: includes/class-naxoorbu-admin.php:200
+#: includes/class-naxoorbu-admin.php:207
 msgid "Active"
 msgstr ""
 
 #: admin/views/dashboard.php:73
 #: admin/views/edit-bump.php:46
-#: includes/class-naxoorbu-admin.php:201
+#: includes/class-naxoorbu-admin.php:208
 msgid "Inactive"
 msgstr ""
 
@@ -115,7 +115,7 @@ msgid "Name"
 msgstr ""
 
 #: admin/views/dashboard.php:100
-#: admin/views/edit-bump.php:83
+#: admin/views/edit-bump.php:104
 msgid "Products"
 msgstr ""
 
@@ -124,41 +124,53 @@ msgid "Trigger"
 msgstr ""
 
 #: admin/views/dashboard.php:102
-msgid "Status"
+msgid "Orders"
 msgstr ""
 
 #: admin/views/dashboard.php:103
+msgid "Revenue"
+msgstr ""
+
+#: admin/views/dashboard.php:104
+msgid "Status"
+msgstr ""
+
+#: admin/views/dashboard.php:105
 msgid "Actions"
 msgstr ""
 
-#: admin/views/dashboard.php:112
+#: admin/views/dashboard.php:114
 msgid "All"
 msgstr ""
 
-#: admin/views/dashboard.php:113
+#: admin/views/dashboard.php:115
 msgid "Specific Product"
 msgstr ""
 
-#: admin/views/dashboard.php:114
+#: admin/views/dashboard.php:116
 msgid "Category"
 msgstr ""
 
-#: admin/views/dashboard.php:115
+#: admin/views/dashboard.php:117
 msgid "Min. Order"
 msgstr ""
 
 #. translators: %d: number of products
-#: admin/views/dashboard.php:123
+#: admin/views/dashboard.php:125
 #, php-format
 msgid "%d product(s)"
 msgstr ""
 
-#: admin/views/dashboard.php:146
+#: admin/views/dashboard.php:137
+msgid "Test mode"
+msgstr ""
+
+#: admin/views/dashboard.php:153
 msgid "Edit"
 msgstr ""
 
-#: admin/views/dashboard.php:151
-#: includes/class-naxoorbu-admin.php:216
+#: admin/views/dashboard.php:158
+#: includes/class-naxoorbu-admin.php:223
 msgid "Delete"
 msgstr ""
 
@@ -185,315 +197,342 @@ msgstr ""
 msgid "Configure your checkout order bump"
 msgstr ""
 
-#: admin/views/edit-bump.php:48
+#: admin/views/edit-bump.php:50
+msgid "Test mode (only store managers see it)"
+msgstr ""
+
+#: admin/views/edit-bump.php:52
 msgid "Save"
 msgstr ""
 
-#: admin/views/edit-bump.php:56
+#: admin/views/edit-bump.php:60
 msgid "Order Bump saved successfully."
 msgstr ""
 
-#: admin/views/edit-bump.php:58
+#: admin/views/edit-bump.php:62
 msgid "Saved, but no products added yet. Go to Products tab to add products."
 msgstr ""
 
+#: admin/views/edit-bump.php:72
+msgid "Start with a ready-made offer"
+msgstr ""
+
 #: admin/views/edit-bump.php:73
+msgid "It fills in the texts and the skin. You choose the product."
+msgstr ""
+
+#: admin/views/edit-bump.php:80
+msgid "Start blank"
+msgstr ""
+
+#: admin/views/edit-bump.php:94
 msgid "Bump Name (Internal):"
 msgstr ""
 
-#: admin/views/edit-bump.php:77
+#: admin/views/edit-bump.php:98
 msgid "e.g. Accounting Upsell"
 msgstr ""
 
-#: admin/views/edit-bump.php:82
+#: admin/views/edit-bump.php:103
 msgid "Design"
 msgstr ""
 
-#: admin/views/edit-bump.php:84
+#: admin/views/edit-bump.php:105
 msgid "Rules"
 msgstr ""
 
-#: admin/views/edit-bump.php:95
+#: admin/views/edit-bump.php:116
 msgid "Call To Action Text"
 msgstr ""
 
-#: admin/views/edit-bump.php:101
+#: admin/views/edit-bump.php:122
 msgid "Yes! Add {{product_name}} to my order"
 msgstr ""
 
 #. translators: %s: template tag code
-#: admin/views/edit-bump.php:105
+#: admin/views/edit-bump.php:126
 #, php-format
 msgid "Use %s to show product name dynamically."
 msgstr ""
 
 #. translators: 1: highlight tag code, 2: example
-#: admin/views/edit-bump.php:109
+#: admin/views/edit-bump.php:130
 #, php-format
 msgid "Wrap words in %1$s to highlight them, e.g. %2$s."
 msgstr ""
 
-#: admin/views/edit-bump.php:116
+#. translators: 1 to 4: template tag codes
+#: admin/views/edit-bump.php:140
+#, php-format
+msgid "Prices, also in the badge and the descriptions: %1$s, %2$s, %3$s and %4$s. Without a saving, the savings tags stay empty and a badge with one of them is hidden."
+msgstr ""
+
+#: admin/views/edit-bump.php:146
 msgid "Highlight colour"
 msgstr ""
 
-#: admin/views/edit-bump.php:124
+#: admin/views/edit-bump.php:154
 msgid "Product Descriptions"
 msgstr ""
 
-#: admin/views/edit-bump.php:184
-#: includes/class-naxoorbu-admin.php:212
+#: admin/views/edit-bump.php:214
+#: includes/class-naxoorbu-admin.php:219
 msgid "Use short promotional text. HTML supported: <b>, <i>, <ul>, <li> etc."
 msgstr ""
 
 #. translators: %1$s: opening HTML tag, %2$s: closing HTML tag
-#: admin/views/edit-bump.php:193
-#: includes/class-naxoorbu-admin.php:211
+#: admin/views/edit-bump.php:223
+#: includes/class-naxoorbu-admin.php:218
 #, php-format
 msgid "First add products in the %1$sProducts tab%2$s."
 msgstr ""
 
-#: admin/views/edit-bump.php:205
+#: admin/views/edit-bump.php:235
 msgid "Display Options"
 msgstr ""
 
-#: admin/views/edit-bump.php:208
+#: admin/views/edit-bump.php:238
 msgid "Position on Checkout"
 msgstr ""
 
-#: admin/views/edit-bump.php:210
+#: admin/views/edit-bump.php:241
+msgid "After Customer Details"
+msgstr ""
+
+#: admin/views/edit-bump.php:242
+msgid "Before Order Summary"
+msgstr ""
+
+#: admin/views/edit-bump.php:243
 msgid "Before Payment Button (Default)"
 msgstr ""
 
-#: admin/views/edit-bump.php:211
+#: admin/views/edit-bump.php:244
 msgid "After Payment Button"
 msgstr ""
 
-#: admin/views/edit-bump.php:225
+#: admin/views/edit-bump.php:258
 msgid "Skin / Layout"
 msgstr ""
 
-#: admin/views/edit-bump.php:227
-msgid "Skin 1"
-msgstr ""
-
-#: admin/views/edit-bump.php:228
-msgid "Skin 2"
-msgstr ""
-
-#: admin/views/edit-bump.php:232
-msgid "Header Color"
-msgstr ""
-
-#: admin/views/edit-bump.php:236
-#: admin/views/edit-bump.php:247
-msgid "Background"
-msgstr ""
-
-#: admin/views/edit-bump.php:240
-#: admin/views/edit-bump.php:251
-msgid "Text"
-msgstr ""
-
-#: admin/views/edit-bump.php:258
-msgid "Options"
-msgstr ""
-
-#: admin/views/edit-bump.php:261
-msgid "Show Original (Strikethrough) Price"
-msgstr ""
-
-#: admin/views/edit-bump.php:269
-msgid "Badge / Ribbon"
+#. translators: %s: skin name
+#: admin/views/edit-bump.php:268
+#, php-format
+msgid "%s (not available now)"
 msgstr ""
 
 #: admin/views/edit-bump.php:273
+msgid "Changing the skin keeps your text and colours."
+msgstr ""
+
+#: admin/views/edit-bump.php:275
+msgid "More skins in Pro"
+msgstr ""
+
+#: admin/views/edit-bump.php:290
+msgid "Skin Colors"
+msgstr ""
+
+#: admin/views/edit-bump.php:309
+msgid "Options"
+msgstr ""
+
+#: admin/views/edit-bump.php:312
+msgid "Show Original (Strikethrough) Price"
+msgstr ""
+
+#: admin/views/edit-bump.php:320
+msgid "Badge / Ribbon"
+msgstr ""
+
+#: admin/views/edit-bump.php:324
 msgid "Show Badge"
 msgstr ""
 
-#: admin/views/edit-bump.php:274
+#: admin/views/edit-bump.php:325
 msgid "Display a ribbon/badge on the order bump (e.g. \"Special Offer\")."
 msgstr ""
 
-#: admin/views/edit-bump.php:286
+#: admin/views/edit-bump.php:337
 msgid "Badge Text"
 msgstr ""
 
-#: admin/views/edit-bump.php:291
+#: admin/views/edit-bump.php:342
 msgid "Special Offer"
 msgstr ""
 
-#: admin/views/edit-bump.php:298
+#: admin/views/edit-bump.php:349
 msgid "Product Image"
 msgstr ""
 
-#: admin/views/edit-bump.php:302
+#: admin/views/edit-bump.php:353
 msgid "Show Product Image"
 msgstr ""
 
-#: admin/views/edit-bump.php:303
+#: admin/views/edit-bump.php:354
 msgid "When enabled, the product image will be displayed on the checkout page."
 msgstr ""
 
-#: admin/views/edit-bump.php:319
+#: admin/views/edit-bump.php:370
 msgid "Image Type"
 msgstr ""
 
-#: admin/views/edit-bump.php:325
+#: admin/views/edit-bump.php:376
 msgid "Product"
 msgstr ""
 
-#: admin/views/edit-bump.php:330
+#: admin/views/edit-bump.php:381
 msgid "Custom"
 msgstr ""
 
-#: admin/views/edit-bump.php:336
+#: admin/views/edit-bump.php:387
 msgid "Width (px)"
 msgstr ""
 
-#: admin/views/edit-bump.php:341
+#: admin/views/edit-bump.php:392
 msgid "Image Position"
 msgstr ""
 
-#: admin/views/edit-bump.php:343
+#: admin/views/edit-bump.php:394
 msgid "Left"
 msgstr ""
 
-#: admin/views/edit-bump.php:344
+#: admin/views/edit-bump.php:395
 msgid "Right"
 msgstr ""
 
-#: admin/views/edit-bump.php:349
+#: admin/views/edit-bump.php:400
 msgid "Custom Image URL"
 msgstr ""
 
-#: admin/views/edit-bump.php:352
+#: admin/views/edit-bump.php:403
 msgid "Select"
 msgstr ""
 
-#: admin/views/edit-bump.php:369
+#: admin/views/edit-bump.php:420
 msgid "Preview"
 msgstr ""
 
-#: admin/views/edit-bump.php:402
-#: includes/class-naxoorbu-admin.php:196
+#: admin/views/edit-bump.php:453
+#: includes/class-naxoorbu-admin.php:203
+#: includes/class-naxoorbu-frontend.php:503
 msgid "Product name"
 msgstr ""
 
-#: admin/views/edit-bump.php:466
-#: includes/class-naxoorbu-admin.php:202
+#: admin/views/edit-bump.php:525
+#: includes/class-naxoorbu-admin.php:209
 msgid "No description set."
 msgstr ""
 
-#: admin/views/edit-bump.php:468
+#: admin/views/edit-bump.php:527
 msgid "Add products to see preview."
 msgstr ""
 
-#: admin/views/edit-bump.php:492
+#: admin/views/edit-bump.php:551
 msgid "All Products"
 msgstr ""
 
-#: admin/views/edit-bump.php:493
+#: admin/views/edit-bump.php:552
 msgid "Each product can have its own description"
 msgstr ""
 
-#: admin/views/edit-bump.php:500
+#: admin/views/edit-bump.php:559
 msgid "Search & add product..."
 msgstr ""
 
-#: admin/views/edit-bump.php:507
+#: admin/views/edit-bump.php:566
 msgid "No products added yet. Search above to add."
 msgstr ""
 
-#: admin/views/edit-bump.php:520
+#: admin/views/edit-bump.php:579
 msgid "Behaviour"
 msgstr ""
 
-#: admin/views/edit-bump.php:523
+#: admin/views/edit-bump.php:582
 msgid "Add Order Bumps to Cart Items"
 msgstr ""
 
-#: admin/views/edit-bump.php:527
+#: admin/views/edit-bump.php:586
 msgid "Replace Cart Items with Order Bump"
 msgstr ""
 
-#: admin/views/edit-bump.php:529
+#: admin/views/edit-bump.php:588
 msgid "Replace: ticking the bump swaps out the items that made it show (the products or categories in Rules, or the whole cart when it shows on every order), e.g. to upgrade to a bundle. Unticking it puts them back."
 msgstr ""
 
-#: admin/views/edit-bump.php:538
+#: admin/views/edit-bump.php:607
 msgid "Display Rules — When to show?"
 msgstr ""
 
-#: admin/views/edit-bump.php:541
+#: admin/views/edit-bump.php:610
 msgid "For"
 msgstr ""
 
-#: admin/views/edit-bump.php:543
+#: admin/views/edit-bump.php:612
 msgid "No Rules (Always Show)"
 msgstr ""
 
-#: admin/views/edit-bump.php:544
+#: admin/views/edit-bump.php:613
 msgid "Cart Item(s)"
 msgstr ""
 
-#: admin/views/edit-bump.php:545
+#: admin/views/edit-bump.php:614
 msgid "Cart Category(s)"
 msgstr ""
 
-#: admin/views/edit-bump.php:546
+#: admin/views/edit-bump.php:615
 msgid "Cart Total"
 msgstr ""
 
-#: admin/views/edit-bump.php:550
-#: admin/views/edit-bump.php:570
+#: admin/views/edit-bump.php:619
+#: admin/views/edit-bump.php:639
 msgid "matches any of"
 msgstr ""
 
-#: admin/views/edit-bump.php:552
+#: admin/views/edit-bump.php:621
 msgid "Search products..."
 msgstr ""
 
-#: admin/views/edit-bump.php:584
+#: admin/views/edit-bump.php:643
 msgid "Select categories..."
 msgstr ""
 
-#: admin/views/edit-bump.php:588
+#: admin/views/edit-bump.php:647
 msgid "Search..."
 msgstr ""
 
-#: admin/views/edit-bump.php:606
+#: admin/views/edit-bump.php:676
 msgid "is greater than "
 msgstr ""
 
 #. translators: %s: formatted price with HTML
 #: admin/views/product-row.php:30
-#: includes/class-naxoorbu-admin.php:219
+#: includes/class-naxoorbu-admin.php:226
 #, php-format
 msgid "Regular: %s"
 msgstr ""
 
 #. translators: %s: formatted price with HTML
 #: admin/views/product-row.php:34
-#: includes/class-naxoorbu-admin.php:221
+#: includes/class-naxoorbu-admin.php:228
 #, php-format
 msgid "Sale: %s"
 msgstr ""
 
 #: admin/views/product-row.php:44
-#: includes/class-naxoorbu-admin.php:222
+#: includes/class-naxoorbu-admin.php:229
 msgid "% Sale"
 msgstr ""
 
 #. translators: %s: currency symbol
 #: admin/views/product-row.php:49
-#: includes/class-naxoorbu-admin.php:224
+#: includes/class-naxoorbu-admin.php:231
 #, php-format
 msgid "Flat %s"
 msgstr ""
 
 #: admin/views/product-row.php:57
-#: includes/class-naxoorbu-admin.php:205
+#: includes/class-naxoorbu-admin.php:212
 msgid "in-stock"
 msgstr ""
 
@@ -502,7 +541,7 @@ msgid "out-of-stock"
 msgstr ""
 
 #: admin/views/product-row.php:61
-#: includes/class-naxoorbu-admin.php:225
+#: includes/class-naxoorbu-admin.php:232
 msgid "Remove"
 msgstr ""
 
@@ -531,161 +570,274 @@ msgstr ""
 msgid "Add New"
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:195
+#: includes/class-naxoorbu-admin.php:201
+msgid "Skin"
+msgstr ""
+
+#: includes/class-naxoorbu-admin.php:202
 msgid "Delete this Order Bump?"
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:197
+#: includes/class-naxoorbu-admin.php:204
 msgid "Product added! Go to Design tab to set its description."
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:198
+#: includes/class-naxoorbu-admin.php:205
 msgid "is already added."
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:199
+#: includes/class-naxoorbu-admin.php:206
 msgid "No products found."
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:203
+#: includes/class-naxoorbu-admin.php:210
 msgid "Error deleting."
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:204
+#: includes/class-naxoorbu-admin.php:211
 msgid "Error."
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:206
+#: includes/class-naxoorbu-admin.php:213
 msgid "Search failed. Try again."
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:207
+#: includes/class-naxoorbu-admin.php:214
 msgid "Already in Rules"
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:208
+#: includes/class-naxoorbu-admin.php:215
 msgid "Already in Products"
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:209
+#: includes/class-naxoorbu-admin.php:216
 msgid "Also in Products"
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:213
+#: includes/class-naxoorbu-admin.php:220
 msgid "Overlap detected:"
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:214
+#: includes/class-naxoorbu-admin.php:221
 msgid "Some products are added in both Products and Rules sections. This may cause the bump to show a product the customer already has in cart."
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:215
+#: includes/class-naxoorbu-admin.php:222
 msgid "Dismiss"
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:217
+#: includes/class-naxoorbu-admin.php:224
 msgid "Deleting…"
 msgstr ""
 
 #. translators: %d: maximum products per bump
-#: includes/class-naxoorbu-admin.php:228
+#: includes/class-naxoorbu-admin.php:235
 #, php-format
 msgid "Maximum %d products per bump allowed."
 msgstr ""
 
 #. translators: %d: maximum bumps allowed
-#: includes/class-naxoorbu-admin.php:298
+#: includes/class-naxoorbu-admin.php:316
 #, php-format
 msgid "Maximum %d order bumps allowed. Delete an existing bump to create a new one."
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:301
+#: includes/class-naxoorbu-admin.php:319
 msgid "Bump Limit Reached"
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:398
-#: includes/class-naxoorbu-ajax.php:62
+#: includes/class-naxoorbu-admin.php:417
+#: includes/class-naxoorbu-ajax.php:101
 msgid "Security check failed."
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:401
+#: includes/class-naxoorbu-admin.php:420
 msgid "Unauthorized."
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:408
-#: includes/class-naxoorbu-ajax.php:45
-#: includes/class-naxoorbu-ajax.php:70
+#: includes/class-naxoorbu-admin.php:427
+#: includes/class-naxoorbu-ajax.php:48
+#: includes/class-naxoorbu-ajax.php:109
 msgid "Invalid order bump."
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:417
+#: includes/class-naxoorbu-admin.php:436
 msgid "Order Bump Locked"
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:428
+#: includes/class-naxoorbu-admin.php:447
+msgid "The order bump could not be saved. Please try again."
+msgstr ""
+
+#: includes/class-naxoorbu-admin.php:481
 #: includes/class-naxoorbu-post-type.php:27
 msgid "Order Bump"
 msgstr ""
 
-#: includes/class-naxoorbu-admin.php:600
+#: includes/class-naxoorbu-admin.php:670
 msgid "This order bump can't be edited."
 msgstr ""
 
-#: includes/class-naxoorbu-ajax.php:38
-#: includes/class-naxoorbu-ajax.php:65
-#: includes/class-naxoorbu-ajax.php:86
+#: includes/class-naxoorbu-ajax.php:41
+#: includes/class-naxoorbu-ajax.php:74
+#: includes/class-naxoorbu-ajax.php:104
+#: includes/class-naxoorbu-ajax.php:125
 msgid "Permission denied."
 msgstr ""
 
-#: includes/class-naxoorbu-cart.php:35
-#: includes/class-naxoorbu-cart.php:136
+#: includes/class-naxoorbu-blocks-integration.php:206
+msgid "Updating order..."
+msgstr ""
+
+#: includes/class-naxoorbu-blocks-integration.php:207
+#: includes/class-naxoorbu-frontend.php:70
+msgid "Something went wrong."
+msgstr ""
+
+#: includes/class-naxoorbu-cart.php:38
+#: includes/class-naxoorbu-cart.php:252
 msgid "Invalid product."
 msgstr ""
 
-#: includes/class-naxoorbu-cart.php:53
+#: includes/class-naxoorbu-cart.php:59
 msgid "This offer is no longer available."
 msgstr ""
 
-#: includes/class-naxoorbu-cart.php:61
+#: includes/class-naxoorbu-cart.php:68
+#: includes/class-naxoorbu-cart.php:91
+#: includes/class-naxoorbu-cart.php:104
 msgid "This product is not available."
 msgstr ""
 
-#: includes/class-naxoorbu-cart.php:66
+#: includes/class-naxoorbu-cart.php:94
+msgid "Please choose the product options first."
+msgstr ""
+
+#: includes/class-naxoorbu-cart.php:109
 msgid "This product is already in your cart."
 msgstr ""
 
-#: includes/class-naxoorbu-cart.php:114
+#: includes/class-naxoorbu-cart.php:166
 msgid "Could not add product to cart."
 msgstr ""
 
+#: includes/class-naxoorbu-cart.php:226
+msgid "This offer is no longer in your cart."
+msgstr ""
+
+#: includes/class-naxoorbu-cart.php:232
+msgid "There is not enough stock for this quantity."
+msgstr ""
+
 #. translators: %s: product name.
-#: includes/class-naxoorbu-cart.php:444
+#: includes/class-naxoorbu-cart.php:615
 #, php-format
 msgid "The special offer for \"%s\" is no longer available, so it has been removed from your order. Please review your order total."
 msgstr ""
 
-#: includes/class-naxoorbu-cart.php:572
+#: includes/class-naxoorbu-cart.php:746
 msgid "IDs of the order bumps the shopper should see."
 msgstr ""
 
-#: includes/class-naxoorbu-cart.php:579
+#: includes/class-naxoorbu-cart.php:753
 msgid "Products each visible order bump offers to the shopper."
 msgstr ""
 
-#: includes/class-naxoorbu-cart.php:616
+#: includes/class-naxoorbu-cart.php:794
 msgid "Order bump this item was added from (0 if none)."
 msgstr ""
 
-#: includes/class-naxoorbu-cart.php:641
+#: includes/class-naxoorbu-cart.php:800
+msgid "Product the order bump lists, when the shopper chose one of its variations."
+msgstr ""
+
+#: includes/class-naxoorbu-cart.php:827
 msgid "Invalid request."
 msgstr ""
 
-#: includes/class-naxoorbu-frontend.php:57
-msgid "Something went wrong."
+#: includes/class-naxoorbu-frontend.php:71
+msgid "Connection error. Please try again."
 msgstr ""
 
-#: includes/class-naxoorbu-frontend.php:58
-msgid "Connection error. Please try again."
+#: includes/class-naxoorbu-frontend.php:426
+msgid "Test mode: shoppers do not see this offer"
+msgstr ""
+
+#: includes/class-naxoorbu-frontend.php:501
+msgid "A short text about the product."
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:22
+#: includes/class-naxoorbu-offer-templates.php:24
+msgid "Extended warranty"
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:26
+msgid "<mark>Protect it.</mark> Add {{product_name}} for {{price}}"
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:29
+msgid "Get extra cover after the standard warranty ends."
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:32
+#: includes/class-naxoorbu-offer-templates.php:34
+msgid "Gift wrap"
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:36
+msgid "<mark>Is it a gift?</mark> Add {{product_name}} for {{price}}"
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:39
+msgid "We wrap your order, so it is ready to give."
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:42
+#: includes/class-naxoorbu-offer-templates.php:44
+msgid "Matching accessory"
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:46
+msgid "<mark>Goes well with your order:</mark> {{product_name}}"
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:47
+msgid "Save {{savings_percent}}"
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:52
+msgid "A useful addition to the product in your cart."
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:55
+#: includes/class-naxoorbu-offer-templates.php:57
+msgid "Extra pack"
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:59
+msgid "<mark>Stock up:</mark> add {{product_name}} for {{price}}"
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:60
+msgid "Save {{savings}}"
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:65
+msgid "Add another pack to this order, so you do not run out."
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:68
+#: includes/class-naxoorbu-offer-templates.php:70
+msgid "Priority handling"
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:72
+msgid "<mark>Need it sooner?</mark> Add {{product_name}} for {{price}}"
+msgstr ""
+
+#: includes/class-naxoorbu-offer-templates.php:75
+msgid "We prepare your order before standard orders."
 msgstr ""
 
 #: includes/class-naxoorbu-post-type.php:28
@@ -706,6 +858,42 @@ msgstr ""
 
 #: includes/class-naxoorbu-post-type.php:35
 msgid "No order bumps found in Trash"
+msgstr ""
+
+#: includes/class-naxoorbu-skins.php:30
+msgid "Background"
+msgstr ""
+
+#: includes/class-naxoorbu-skins.php:31
+msgid "Text"
+msgstr ""
+
+#: includes/class-naxoorbu-skins.php:35
+msgid "Skin 1"
+msgstr ""
+
+#: includes/class-naxoorbu-skins.php:44
+msgid "Skin 2"
+msgstr ""
+
+#: includes/class-naxoorbu-skins.php:53
+msgid "Minimal"
+msgstr ""
+
+#: includes/class-naxoorbu-skins.php:59
+msgid "Accent"
+msgstr ""
+
+#: includes/class-naxoorbu-skins.php:355
+msgid "Add"
+msgstr ""
+
+#: includes/class-naxoorbu-skins.php:356
+msgid "Added"
+msgstr ""
+
+#: includes/class-naxoorbu-skins.php:358
+msgid "Details"
 msgstr ""
 
 #. translators: %1$s: plugin name, %2$s: dependency name

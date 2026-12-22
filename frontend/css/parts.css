@@ -1,0 +1,183 @@
+/* Naxolabs Order Bump — "parts" layout: the shared styles of all newer skins (since 1.3.0).
+ *
+ * The look comes from CSS variables and classes on the wrapper (Naxoorbu_Skins::preset_parts()).
+ * Loaded after frontend.css. Where frontend.css uses !important for the older skins, the same
+ * property needs it here too; other rules go without.
+ *
+ * Grid: side parts sit next to the text, the others take a full row. Unused parts take no room.
+ *   columns: control | image | text | image | price | control
+ *   rows:    badge / control / image / badge in line / text / price in line / price / control / extras
+ */
+
+.naxoorbu-layout-parts {
+    display: grid;
+    container-type: inline-size; /* See "Narrow cards". */
+    contain-intrinsic-inline-size: 300px; /* Width in places that fit themselves to their content. */
+    grid-template-columns: auto auto minmax(40%, 1fr) auto auto auto; /* The text keeps 40%, whatever the price. */
+    align-items: center;
+    padding: var(--naxoorbu-padding, 14px);
+    overflow: visible;
+    background: var(--naxoorbu-bg, #fff);
+    color: var(--naxoorbu-text, #1f2937);
+    border: var(--naxoorbu-border-width, 1px) solid var(--naxoorbu-border, #e5e7eb);
+    border-radius: var(--naxoorbu-radius, 8px);
+    line-height: 1.45;
+    text-align: start;
+    box-sizing: border-box;
+    transition: border-color .2s, background-color .2s, box-shadow .2s;
+}
+.naxoorbu-layout-parts *, .naxoorbu-layout-parts *::after { box-sizing: border-box; }
+.naxoorbu-layout-parts.naxoorbu-border-dashed { border-style: dashed; }
+.naxoorbu-layout-parts.naxoorbu-border-none { border-color: transparent; }
+.naxoorbu-layout-parts.naxoorbu-shadow-small { box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.naxoorbu-layout-parts.naxoorbu-shadow-medium { box-shadow: 0 6px 18px rgba(0, 0, 0, .14); }
+.naxoorbu-layout-parts.naxoorbu-bump-is-added {
+    background: var(--naxoorbu-added-bg, #fff);
+    border-color: var(--naxoorbu-added-border, #2563eb);
+}
+
+/* ── Image ── */
+.naxoorbu-part-media { grid-row: 5 / 7; line-height: 0; }
+.naxoorbu-layout-parts .naxoorbu-part-media img {
+    width: var(--naxoorbu-media-size, 64px); height: var(--naxoorbu-media-size, 64px);
+    max-width: 100%; margin: 0; object-fit: cover;
+    border-radius: min(var(--naxoorbu-radius, 8px), 12px);
+}
+.naxoorbu-media-left > .naxoorbu-part-media { grid-column: 2; margin-inline-end: var(--naxoorbu-gap, 12px); }
+.naxoorbu-media-right > .naxoorbu-part-media { grid-column: 4; margin-inline-start: var(--naxoorbu-gap, 12px); }
+.naxoorbu-media-top > .naxoorbu-part-media { grid-column: 1 / -1; grid-row: 3; margin-block-end: var(--naxoorbu-gap, 12px); }
+.naxoorbu-layout-parts.naxoorbu-media-top > .naxoorbu-part-media img { width: auto; height: auto; max-height: calc(var(--naxoorbu-media-size, 64px) * 2.5); }
+
+/* ── Title and text ── */
+.naxoorbu-part-main { grid-column: 3; grid-row: 5 / 7; min-width: 0; overflow-wrap: anywhere; }
+.naxoorbu-price-at-inline > .naxoorbu-part-main { grid-row: 5; align-self: end; }
+.naxoorbu-layout-parts .naxoorbu-part-title {
+    display: block; margin: 0; padding: 0; cursor: pointer; color: inherit;
+    font-size: var(--naxoorbu-title-size, 15px); font-weight: var(--naxoorbu-title-weight, 600); line-height: 1.35;
+}
+.naxoorbu-layout-parts .naxoorbu-bump-headline-text { font-size: var(--naxoorbu-title-size, 15px) !important; }
+.naxoorbu-layout-parts .naxoorbu-bump-description { margin-block-start: 3px; color: inherit; font-size: var(--naxoorbu-text-size, 13px) !important; line-height: 1.5; opacity: .85; }
+.naxoorbu-layout-parts .naxoorbu-bump-description:empty { display: none; }
+.naxoorbu-layout-parts .naxoorbu-bump-description p { margin: 0 0 6px !important; }
+.naxoorbu-layout-parts .naxoorbu-bump-description > :last-child { margin-block-end: 0 !important; }
+
+.naxoorbu-layout-parts .naxoorbu-part-details { font-size: var(--naxoorbu-text-size, 13px); }
+.naxoorbu-layout-parts .naxoorbu-part-details summary { display: inline-block; min-height: 24px; padding: 2px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; opacity: .85; }
+.naxoorbu-layout-parts .naxoorbu-part-details summary:focus-visible { outline: 2px solid var(--naxoorbu-accent, #2563eb); outline-offset: 2px; }
+
+/* ── Price ── */
+.naxoorbu-price-at-end > .naxoorbu-part-price { grid-column: 5; grid-row: 5 / 7; margin-inline-start: var(--naxoorbu-gap, 12px); }
+.naxoorbu-price-at-inline > .naxoorbu-part-price { grid-column: 3; grid-row: 6; align-self: start; margin-block-start: 4px; }
+.naxoorbu-price-at-bottom > .naxoorbu-part-price { grid-column: 1 / -1; grid-row: 7; margin-block-start: var(--naxoorbu-gap, 12px); }
+.naxoorbu-layout-parts .naxoorbu-bump-prices { margin: 0; gap: 0; }
+.naxoorbu-price-at-inline .naxoorbu-bump-prices,
+.naxoorbu-price-at-bottom .naxoorbu-bump-prices { flex-flow: row wrap; align-items: baseline; justify-content: flex-start; gap: 0 6px; }
+.naxoorbu-layout-parts .naxoorbu-price-final { color: var(--naxoorbu-price, inherit); font-size: var(--naxoorbu-title-size, 15px) !important; font-weight: 700; white-space: normal; overflow-wrap: anywhere; text-align: end; }
+.naxoorbu-layout-parts .naxoorbu-price-orig { color: inherit; font-size: 12px !important; font-weight: 400; overflow-wrap: anywhere; text-align: end; opacity: .75; }
+
+/* ── Control: a real checkbox, kept for keyboards and screen readers, with a drawn one next to it ── */
+.naxoorbu-layout-parts .naxoorbu-part-control {
+    position: relative; display: inline-flex; align-items: center; justify-content: center;
+    min-width: 24px; min-height: 24px; margin: 0; padding: 0; cursor: pointer; color: inherit;
+}
+.naxoorbu-control-at-start > .naxoorbu-part-control { grid-column: 1; grid-row: 5 / 7; margin-inline-end: var(--naxoorbu-gap, 12px); }
+.naxoorbu-control-at-end > .naxoorbu-part-control { grid-column: 6; grid-row: 5 / 7; margin-inline-start: var(--naxoorbu-gap, 12px); }
+.naxoorbu-control-at-top > .naxoorbu-part-control { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-block-end: var(--naxoorbu-gap, 12px); }
+.naxoorbu-control-at-bottom > .naxoorbu-part-control { grid-column: 1 / -1; grid-row: 8; justify-self: start; margin-block-start: var(--naxoorbu-gap, 12px); }
+.naxoorbu-layout-parts .naxoorbu-bump-checkbox {
+    display: block !important; position: absolute; inset: 0; width: 100%; height: 100%;
+    margin: 0; opacity: 0; cursor: pointer; appearance: none;
+}
+.naxoorbu-layout-parts .naxoorbu-bump-checkmark {
+    width: 20px !important; height: 20px !important; min-width: 20px !important; max-width: none !important;
+    border: 2px solid var(--naxoorbu-accent, #2563eb) !important; border-radius: 5px !important;
+    background: transparent !important; pointer-events: none;
+}
+.naxoorbu-layout-parts.naxoorbu-bump-is-added .naxoorbu-bump-checkmark { background: var(--naxoorbu-accent, #2563eb) !important; border-color: var(--naxoorbu-accent, #2563eb) !important; }
+.naxoorbu-layout-parts.naxoorbu-bump-is-added .naxoorbu-bump-checkmark::after {
+    top: 50%; left: 50%; width: 5px; height: 10px; border-color: var(--naxoorbu-accent-text, #fff);
+    border-width: 0 2.5px 2.5px 0; transform: translate(-50%, -60%) rotate(45deg);
+}
+.naxoorbu-part-control-label { display: none; }
+.naxoorbu-part-added, .naxoorbu-bump-is-added .naxoorbu-part-add { display: none; }
+.naxoorbu-bump-is-added .naxoorbu-part-added { display: inline; }
+.naxoorbu-layout-parts .naxoorbu-bump-checkbox:focus-visible ~ .naxoorbu-bump-checkmark,
+.naxoorbu-control-button .naxoorbu-bump-checkbox:focus-visible ~ .naxoorbu-part-control-label { outline: 2px solid var(--naxoorbu-accent, #2563eb); outline-offset: 2px; }
+
+/* Switch */
+.naxoorbu-layout-parts.naxoorbu-control-toggle .naxoorbu-bump-checkmark { width: 40px !important; min-width: 40px !important; height: 24px !important; border-radius: 12px !important; }
+.naxoorbu-layout-parts.naxoorbu-control-toggle .naxoorbu-bump-checkmark::after,
+.naxoorbu-layout-parts.naxoorbu-control-toggle.naxoorbu-bump-is-added .naxoorbu-bump-checkmark::after {
+    content: '' !important; position: absolute; top: 3px; inset-inline-start: 3px; width: 14px; height: 14px;
+    border: 0; border-radius: 50%; background: var(--naxoorbu-accent, #2563eb); transform: none; transition: inset-inline-start .2s;
+}
+.naxoorbu-layout-parts.naxoorbu-control-toggle.naxoorbu-bump-is-added .naxoorbu-bump-checkmark::after { inset-inline-start: 19px; background: var(--naxoorbu-accent-text, #fff); }
+
+/* Button */
+.naxoorbu-layout-parts.naxoorbu-control-button .naxoorbu-bump-checkmark { display: none !important; }
+.naxoorbu-control-button .naxoorbu-part-control-label {
+    display: block; width: 100%; min-width: 76px; padding: 8px 16px; pointer-events: none;
+    border: 2px solid var(--naxoorbu-accent, #2563eb); border-radius: min(var(--naxoorbu-radius, 8px), 24px);
+    background: var(--naxoorbu-accent, #2563eb); color: var(--naxoorbu-accent-text, #fff);
+    font-size: 14px; font-weight: 600; line-height: 1.3; text-align: center;
+}
+.naxoorbu-control-button.naxoorbu-bump-is-added .naxoorbu-part-control-label { background: transparent; color: inherit; }
+.naxoorbu-control-button.naxoorbu-bump-is-added .naxoorbu-part-added::before { content: '\2713\00a0'; content: '\2713\00a0' / ''; }
+.naxoorbu-layout-parts.naxoorbu-control-button.naxoorbu-control-at-top > .naxoorbu-part-control,
+.naxoorbu-layout-parts.naxoorbu-control-button.naxoorbu-control-at-bottom > .naxoorbu-part-control { display: flex; justify-self: stretch; }
+
+/* ── Badge ── */
+.naxoorbu-layout-parts > .naxoorbu-bump-badge {
+    position: static; grid-column: 1 / -1; grid-row: 1; justify-self: start; max-width: 100%;
+    margin-block-end: var(--naxoorbu-gap, 12px); white-space: normal; overflow-wrap: anywhere;
+    background: var(--naxoorbu-badge-bg, #2563eb); color: var(--naxoorbu-badge-text, #fff);
+    font-size: 11px; font-weight: 700; letter-spacing: .02em; text-transform: none; padding: 3px 10px; border-radius: 999px;
+}
+.naxoorbu-layout-parts.naxoorbu-badge-at-top-end > .naxoorbu-bump-badge { justify-self: end; }
+.naxoorbu-layout-parts.naxoorbu-badge-at-inline > .naxoorbu-bump-badge { grid-column: 3; grid-row: 4; margin-block-end: 4px; }
+.naxoorbu-layout-parts.naxoorbu-badge-tag > .naxoorbu-bump-badge { border-radius: 4px; }
+/* Ribbon: fills the corner of the card. */
+.naxoorbu-layout-parts.naxoorbu-badge-ribbon:not(.naxoorbu-badge-at-inline) > .naxoorbu-bump-badge {
+    margin-block-start: calc(-1 * var(--naxoorbu-padding, 14px)); margin-inline: calc(-1 * var(--naxoorbu-padding, 14px));
+    border-radius: 0; border-end-end-radius: 8px; border-start-start-radius: max(0px, calc(var(--naxoorbu-radius, 8px) - var(--naxoorbu-border-width, 1px)));
+}
+.naxoorbu-layout-parts.naxoorbu-badge-ribbon.naxoorbu-badge-at-top-end > .naxoorbu-bump-badge {
+    border-radius: 0; border-end-start-radius: 8px; border-start-end-radius: max(0px, calc(var(--naxoorbu-radius, 8px) - var(--naxoorbu-border-width, 1px)));
+}
+.naxoorbu-layout-parts.naxoorbu-badge-ribbon.naxoorbu-badge-at-inline > .naxoorbu-bump-badge { border-radius: 0 999px 999px 0; }
+
+/* ── Centred text ── */
+.naxoorbu-layout-parts.naxoorbu-align-center { text-align: center; }
+.naxoorbu-align-center > .naxoorbu-part-media { text-align: center; }
+.naxoorbu-layout-parts.naxoorbu-align-center > .naxoorbu-part-media img { margin-inline: auto; }
+.naxoorbu-align-center.naxoorbu-price-at-inline .naxoorbu-bump-prices,
+.naxoorbu-align-center.naxoorbu-price-at-bottom .naxoorbu-bump-prices { justify-content: center; }
+.naxoorbu-align-center.naxoorbu-control-at-top > .naxoorbu-part-control,
+.naxoorbu-align-center.naxoorbu-control-at-bottom > .naxoorbu-part-control { justify-self: center; }
+
+/* ── Extras (e.g. a countdown) and errors, below everything ── */
+.naxoorbu-layout-parts > .naxoorbu-bump-extra,
+.naxoorbu-layout-parts > .naxoorbu-bump-error { grid-column: 1 / -1; grid-row: 9; margin-block-start: var(--naxoorbu-gap, 12px); }
+.naxoorbu-layout-parts > .naxoorbu-bump-extra + .naxoorbu-bump-extra { grid-row: 10; }
+.naxoorbu-layout-parts > .naxoorbu-bump-error { grid-row: 11; border: 0; border-radius: 6px; }
+
+/* Phones: the image gives way so the text keeps room. */
+@media (max-width: 480px) {
+    .naxoorbu-media-left > .naxoorbu-part-media img,
+    .naxoorbu-media-right > .naxoorbu-part-media img { max-width: 72px; max-height: 72px; }
+}
+/* Narrow cards with an image at the side: a smaller image, and the price goes below the text. */
+@container (max-width: 350px) {
+    .naxoorbu-layout-parts.naxoorbu-media-left > .naxoorbu-part-media img,
+    .naxoorbu-layout-parts.naxoorbu-media-right > .naxoorbu-part-media img { max-width: 48px; max-height: 48px; }
+    .naxoorbu-price-at-end:is(.naxoorbu-media-left, .naxoorbu-media-right) > .naxoorbu-part-main { grid-row: 5; align-self: end; }
+    .naxoorbu-price-at-end:is(.naxoorbu-media-left, .naxoorbu-media-right) > .naxoorbu-part-price { grid-column: 3; grid-row: 6; align-self: start; margin: 4px 0 0; }
+    .naxoorbu-price-at-end:is(.naxoorbu-media-left, .naxoorbu-media-right) > .naxoorbu-part-price .naxoorbu-bump-prices { flex-flow: row wrap; align-items: baseline; justify-content: flex-start; gap: 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .naxoorbu-layout-parts, .naxoorbu-layout-parts * , .naxoorbu-layout-parts *::after { transition: none !important; animation: none !important; }
+}
+/* Windows high contrast mode drops backgrounds: keep the tick visible. */
+@media (forced-colors: active) {
+    .naxoorbu-layout-parts.naxoorbu-bump-is-added .naxoorbu-bump-checkmark { background: Highlight !important; forced-color-adjust: none; }
+}

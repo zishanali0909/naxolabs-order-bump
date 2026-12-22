@@ -55,6 +55,7 @@ class Naxoorbu_Blocks_Integration implements IntegrationInterface {
             [],
             filemtime( NAXOORBU_PATH . 'frontend/css/frontend.css' )
         );
+        Naxoorbu_Frontend::enqueue_parts_style( 'naxoorbu-blocks-checkout' );
     }
 
     /**
@@ -92,13 +93,15 @@ class Naxoorbu_Blocks_Integration implements IntegrationInterface {
         foreach ( $published as $published_bump ) {
             $bump_id = (int) $published_bump['id'];
             $meta    = $published_bump['meta'];
-            if ( empty( $meta['products'] ) ) continue;
+            $offers  = Naxoorbu_Visibility::get_bump_products( $bump_id, $meta );
+            if ( ! $offers ) continue;
 
             // Build products with calculated prices
             $products = [];
-            foreach ( $meta['products'] as $pm ) {
+            foreach ( $offers as $pm ) {
                 $product = wc_get_product( $pm['id'] ?? 0 );
                 if ( ! $product || ! $product->is_in_stock() ) continue;
+                $pm = Naxoorbu_Frontend::product_settings( $pm, $bump_id );
 
                 $price         = floatval( $product->get_price() );
                 $regular       = floatval( $product->get_regular_price() );
@@ -152,7 +155,7 @@ class Naxoorbu_Blocks_Integration implements IntegrationInterface {
                 'show_original_price' => ! empty( $meta['show_original_price'] ),
                 'show_product_image'  => ! empty( $meta['show_product_image'] ),
                 'image_position'      => $meta['image_position'] ?? 'left',
-                'position'            => $meta['position'] ?? 'before_payment',
+                'position'            => Naxoorbu_Frontend::get_position( $meta ),
                 'placements'          => Naxoorbu_Frontend::get_placements( $published_bump ),
                 'image_width'         => intval( $meta['image_width'] ?? 96 ),
                 'trigger_type'        => $meta['trigger_type'] ?? 'all',
@@ -161,6 +164,17 @@ class Naxoorbu_Blocks_Integration implements IntegrationInterface {
                 'minimum_order_amount'=> floatval( $meta['minimum_order_amount'] ?? 0 ),
                 'products'            => $products,
             ];
+            if ( 'parts' === $skin_style['layout'] ) {
+                $bump_data['parts'] = Naxoorbu_Skins::parts( $bump_id, $meta );
+                if ( ! $bump_data['show_badge'] && '' !== $bump_data['parts']['labels']['badge'] ) {
+                    $bump_data['show_badge'] = true;
+                    $bump_data['badge_text'] = $bump_data['parts']['labels']['badge'];
+                }
+                foreach ( $bump_data['products'] as &$product_data ) {
+                    $product_data['description'] = trim( wpautop( $product_data['description'] ) ); // Paragraphs, as on the classic checkout.
+                }
+                unset( $product_data );
+            }
 
             /**
              * Filter a single bump's data before it is passed to the block checkout.
@@ -173,7 +187,11 @@ class Naxoorbu_Blocks_Integration implements IntegrationInterface {
              * @param int   $bump_id   Bump post ID.
              * @param array $meta      Bump settings (_naxoorbu_settings).
              */
-            $bumps[] = apply_filters( 'naxoorbu_blocks_bump_data', $bump_data, $bump_id, $meta );
+            $bump_data = apply_filters( 'naxoorbu_blocks_bump_data', $bump_data, $bump_id, $meta );
+            if ( ! empty( $published_bump['test'] ) ) {
+                $bump_data['test'] = true;
+            }
+            $bumps[] = self::fill_tags( $bump_data );
         }
 
         return [
@@ -184,7 +202,45 @@ class Naxoorbu_Blocks_Integration implements IntegrationInterface {
             'placement'         => self::get_placement(),
             // Only send impression requests when something records them (e.g. Pro Analytics).
             'trackImpressions'  => (bool) has_action( 'naxoorbu_bump_rendered' ),
+            'i18n'              => [
+                'updating'      => __( 'Updating order...', 'naxolabs-order-bump' ),
+                'requestFailed' => __( 'Something went wrong.', 'naxolabs-order-bump' ),
+                'testMode'      => Naxoorbu_Frontend::test_label(),
+            ],
         ];
+    }
+
+    /**
+     * Fill in the price tags of a bump's texts, after extensions set their prices and texts.
+     * A text without price tags stays as it is ({{product_name}} in a headline is filled in by
+     * blocks-checkout.js).
+     *
+     * @since 1.3.0
+     * @param array $bump_data Bump data for blocks-checkout.js.
+     * @return array
+     */
+    private static function fill_tags( $bump_data ) {
+        $has_tags = function ( $text ) { return false !== strpos( str_replace( '{{product_name}}', '', (string) $text ), '{{' ); };
+
+        foreach ( (array) ( $bump_data['products'] ?? [] ) as $i => $product ) {
+            $headline    = $product['headline'] ?? ( $bump_data['headline'] ?? '' );
+            $badge       = ! empty( $product['badge_text'] ) ? $product['badge_text'] : ( $bump_data['badge_text'] ?? '' );
+            $description = $product['description'] ?? '';
+            $tags        = Naxoorbu_Frontend::price_texts( $product['final_price_html'], $product['regular_price'], $product['final_price'] );
+
+            if ( $has_tags( $headline ) ) {
+                $product['headline'] = Naxoorbu_Frontend::merge_tags( $headline, $product['name'], $tags );
+            }
+            if ( false !== strpos( (string) $badge, '{{' ) ) {
+                $product['badge_text'] = Naxoorbu_Frontend::merge_badge( $badge, $product['name'], $tags );
+                $product['hide_badge'] = '' === $product['badge_text'];
+            }
+            if ( false !== strpos( (string) $description, '{{' ) ) {
+                $product['description'] = Naxoorbu_Frontend::merge_tags( $description, $product['name'], $tags );
+            }
+            $bump_data['products'][ $i ] = $product;
+        }
+        return $bump_data;
     }
 
     /**
@@ -197,7 +253,7 @@ class Naxoorbu_Blocks_Integration implements IntegrationInterface {
         $product_ids = [];
         $with_images = [];
         foreach ( $published as $published_bump ) {
-            foreach ( (array) ( $published_bump['meta']['products'] ?? [] ) as $pm ) {
+            foreach ( Naxoorbu_Visibility::get_bump_products( $published_bump['id'], $published_bump['meta'] ) as $pm ) {
                 $id = absint( $pm['id'] ?? 0 );
                 if ( ! $id ) continue;
                 $product_ids[] = $id;
@@ -250,7 +306,7 @@ class Naxoorbu_Blocks_Integration implements IntegrationInterface {
      * to the inner block registered in blocks-checkout.js (via data-block-name).
      *
      * @since 1.1.0
-     * @param string $position 'before_payment' or 'after_payment'.
+     * @param string $position 'after_customer' (since 1.3.0), 'before_payment' or 'after_payment'.
      * @return string
      */
     public static function get_placeholder( $position ) {
@@ -263,15 +319,40 @@ class Naxoorbu_Blocks_Integration implements IntegrationInterface {
     }
 
     /**
-     * render_block filter: bumps shown before the payment methods.
+     * Whether the "after customer details" bumps already have their place on this checkout.
+     *
+     * @var bool
+     */
+    private static $after_customer_placed = false;
+
+    /**
+     * render_block filter: bumps shown after the customer details, before the shipping options.
+     *
+     * @since 1.3.0
+     * @param string $block_content Shipping options block markup.
+     * @return string
+     */
+    public static function render_before_shipping( $block_content ) {
+        if ( ! Naxoorbu_Frontend::is_position_used( 'after_customer' ) ) return $block_content;
+        self::$after_customer_placed = true;
+        return self::get_placeholder( 'after_customer' ) . $block_content;
+    }
+
+    /**
+     * render_block filter: bumps shown before the payment methods, and those after the customer
+     * details when the checkout has no shipping options.
      *
      * @since 1.1.0
      * @param string $block_content Payment block markup.
      * @return string
      */
     public static function render_before_payment( $block_content ) {
-        if ( 'checkout_fields' !== self::get_placement() ) return $block_content;
-        return self::get_placeholder( 'before_payment' ) . $block_content;
+        $before = 'checkout_fields' === self::get_placement() ? self::get_placeholder( 'before_payment' ) : '';
+        if ( ! self::$after_customer_placed && Naxoorbu_Frontend::is_position_used( 'after_customer' ) ) {
+            $before = self::get_placeholder( 'after_customer' ) . $before;
+        }
+        self::$after_customer_placed = false; // For another checkout block on the page.
+        return $before . $block_content;
     }
 
     /**

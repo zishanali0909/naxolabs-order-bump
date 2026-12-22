@@ -34,6 +34,28 @@ class Test_Save extends WP_UnitTestCase {
         parent::tear_down();
     }
 
+    /** Test: saving never loses what the screen can't show at the moment (e.g. Pro is off). */
+    public function test_saved_skin_and_colors_survive() {
+        $bump = wp_insert_post( [ 'post_type' => 'naxoorbu_order_bump', 'post_title' => 'Pro skin', 'post_status' => 'publish' ] );
+        update_post_meta( $bump, '_naxoorbu_settings', [
+            'skin' => 'skin3', 'skin3_bg_color' => '#112233', 'skin3_text_color' => '#445566', 'skin1_bg_color' => '#abcdef', 'from_a_newer_version' => 'kept',
+        ] );
+
+        $clean = Naxoorbu_Admin::sanitize_settings( [ 'skin' => 'skin3', 'headline' => 'Hi', 'made_up' => 'x', 'skin1_text_color' => '#010203' ], $bump );
+        $this->assertSame( 'skin3', $clean['skin'], 'The bump had it: kept.' );
+        $this->assertSame( '#112233', $clean['skin3_bg_color'] );
+        $this->assertSame( '#445566', $clean['skin3_text_color'] );
+        $this->assertSame( '#abcdef', $clean['skin1_bg_color'] );
+        $this->assertSame( '#010203', $clean['skin1_text_color'], 'Sent: saved.' );
+        $this->assertSame( 'kept', $clean['from_a_newer_version'] );
+        $this->assertArrayNotHasKey( 'made_up', $clean );
+
+        $this->assertSame( 'skin2', Naxoorbu_Admin::sanitize_settings( [ 'skin' => 'skin2' ], $bump )['skin'] );
+        $this->assertSame( 'skin1', Naxoorbu_Admin::sanitize_settings( [ 'skin' => 'skin99' ], $bump )['skin'], 'Made up.' );
+        $this->assertSame( 'skin1', Naxoorbu_Admin::sanitize_settings( [ 'skin' => 'skin3' ] )['skin'], 'A new bump never had it.' );
+        $this->assertSame( 'skin1', Naxoorbu_Frontend::get_skin_style( $clean )['skin'], 'The store shows Skin 1 meanwhile.' );
+    }
+
     /**
      * Helper: call handle_save() and return saved meta.
      */

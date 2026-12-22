@@ -3,7 +3,7 @@
  * Plugin Name: Naxolabs Order Bump
  * Plugin URI:  https://naxolabs.net/products/naxolabs-order-bump-pro
  * Description: Add order bumps to WooCommerce checkout page. Boost average order value with one-click upsells.
- * Version:     1.2.0
+ * Version:     1.3.0
  * Author:      NaxoLabs
  * Author URI:  https://naxolabs.net
  * Text Domain: naxolabs-order-bump
@@ -12,7 +12,7 @@
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * WC requires at least: 6.0
- * WC tested up to: 11.2
+ * WC tested up to: 11.4
  * License:     GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  *
@@ -47,7 +47,7 @@ function naxoorbu_check_woocommerce() {
     return true;
 }
 
-define( 'NAXOORBU_VERSION', '1.2.0' );
+define( 'NAXOORBU_VERSION', '1.3.0' );
 define( 'NAXOORBU_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NAXOORBU_URL', plugin_dir_url( __FILE__ ) );
 define( 'NAXOORBU_MAX_BUMPS', 2 );
@@ -55,6 +55,8 @@ define( 'NAXOORBU_MAX_PRODUCTS_PER_BUMP', 2 );
 
 require_once NAXOORBU_PATH . 'includes/class-naxoorbu-post-type.php';
 require_once NAXOORBU_PATH . 'includes/class-naxoorbu-admin.php';
+require_once NAXOORBU_PATH . 'includes/class-naxoorbu-skins.php';
+require_once NAXOORBU_PATH . 'includes/class-naxoorbu-offer-templates.php';
 require_once NAXOORBU_PATH . 'includes/class-naxoorbu-frontend.php';
 require_once NAXOORBU_PATH . 'includes/class-naxoorbu-order-query.php';
 require_once NAXOORBU_PATH . 'includes/class-naxoorbu-visibility.php';
@@ -159,7 +161,8 @@ add_action( 'woocommerce_blocks_loaded', function() {
     // Bump styles only where the checkout block renders.
     add_action( 'woocommerce_blocks_enqueue_checkout_block_scripts_after', [ 'Naxoorbu_Blocks_Integration', 'enqueue_style' ] );
 
-    // Bump positions inside the checkout form (used when the placement is 'checkout_fields').
+    // Bump positions inside the checkout form.
+    add_filter( 'render_block_woocommerce/checkout-shipping-methods-block', [ 'Naxoorbu_Blocks_Integration', 'render_before_shipping' ] );
     add_filter( 'render_block_woocommerce/checkout-payment-block', [ 'Naxoorbu_Blocks_Integration', 'render_before_payment' ] );
     add_filter( 'render_block_woocommerce/checkout-actions-block', [ 'Naxoorbu_Blocks_Integration', 'render_before_actions' ] );
 

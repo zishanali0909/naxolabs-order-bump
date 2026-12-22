@@ -59,7 +59,7 @@ function draw(node, depth, lines, clicks) {
         .filter(([name, value]) => !['children', 'key', 'dangerouslySetInnerHTML'].includes(name) && typeof value !== 'function' && value !== undefined && value !== null && value !== false)
         .map(([name, value]) => ` ${name}="${name === 'style' ? style(value) : value}"`).sort().join('');
     lines.push(`${indent}<${node.type}${attributes}>`);
-    if (node.props.onClick) clicks.push(node.props.onClick);
+    if (node.props.onClick || node.props.onChange) clicks.push(node.props.onClick || node.props.onChange);
     if (node.props.dangerouslySetInnerHTML) lines.push(indent + '  ' + node.props.dangerouslySetInnerHTML.__html);
     draw(node.props.children, depth + 1, lines, clicks);
 }

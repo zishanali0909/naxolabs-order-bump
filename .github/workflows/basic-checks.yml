@@ -152,8 +152,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Block checkout draws Skins 1 and 2 as before
+      - name: Block checkout draws the skins as before
         run: |
-          for skin in skin1 skin2; do
+          for skin in skin1 skin2 minimal; do
             node tests/js/blocks-snapshot.js tests/fixtures/frozen/$skin-blocks.json tests/fixtures/frozen/$skin-blocks.html
           done

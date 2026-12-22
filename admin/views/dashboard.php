@@ -99,6 +99,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
                         <th><?php esc_html_e( 'Name', 'naxolabs-order-bump' ); ?></th>
                         <th><?php esc_html_e( 'Products', 'naxolabs-order-bump' ); ?></th>
                         <th><?php esc_html_e( 'Trigger', 'naxolabs-order-bump' ); ?></th>
+                        <th><?php esc_html_e( 'Orders', 'naxolabs-order-bump' ); ?></th>
+                        <th><?php esc_html_e( 'Revenue', 'naxolabs-order-bump' ); ?></th>
                         <th><?php esc_html_e( 'Status', 'naxolabs-order-bump' ); ?></th>
                         <th><?php esc_html_e( 'Actions', 'naxolabs-order-bump' ); ?></th>
                     </tr>
@@ -115,7 +117,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
                         'minimum_order'    => __( 'Min. Order', 'naxolabs-order-bump' ),
                     ];
                 ?>
-                    <tr>
+                    <tr data-bump-id="<?php echo intval( $bump->ID ); ?>">
                         <td><strong><?php echo esc_html( $bump->post_title ); ?></strong></td>
                         <td>
                             <?php
@@ -124,11 +126,16 @@ if ( ! defined( 'ABSPATH' ) ) exit;
                             ?>
                         </td>
                         <td><span class="naxoorbu-badge naxoorbu-badge-blue"><?php echo esc_html( $labels[ $trigger ] ?? $trigger ); ?></span></td>
+                        <td class="naxoorbu-sales-orders"><?php echo esc_html( number_format_i18n( $bump_sales[ $bump->ID ]->conversions ?? 0 ) ); ?></td>
+                        <td class="naxoorbu-sales-revenue"><?php echo wp_kses_post( wc_price( $bump_sales[ $bump->ID ]->revenue ?? 0 ) ); ?></td>
                         <td>
                             <label class="naxoorbu-toggle">
                                 <input type="checkbox" class="naxoorbu-status-toggle" data-id="<?php echo intval( $bump->ID ); ?>" <?php checked( $bump->post_status, 'publish' ); ?>>
                                 <span class="naxoorbu-toggle-slider"></span>
                             </label>
+                            <?php if ( Naxoorbu_Visibility::is_test_bump( $bump->ID ) ) : ?>
+                                <span class="naxoorbu-badge naxoorbu-badge-blue naxoorbu-badge-test"><?php esc_html_e( 'Test mode', 'naxolabs-order-bump' ); ?></span>
+                            <?php endif; ?>
                             <?php
                             /**
                              * Fires after a bump's status toggle in the dashboard list
@@ -150,6 +157,16 @@ if ( ! defined( 'ABSPATH' ) ) exit;
                                data-nonce="<?php echo esc_attr( wp_create_nonce( 'naxoorbu_delete_' . $bump->ID ) ); ?>">
                                 🗑️ <?php esc_html_e( 'Delete', 'naxolabs-order-bump' ); ?>
                             </a>
+                            <?php
+                            /**
+                             * Fires after the actions of a bump in the dashboard list. Output must be escaped.
+                             *
+                             * @since 1.3.0
+                             * @param int     $bump_id Bump post ID.
+                             * @param WP_Post $bump    Bump post.
+                             */
+                            do_action( 'naxoorbu_dashboard_row_actions', $bump->ID, $bump );
+                            ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>

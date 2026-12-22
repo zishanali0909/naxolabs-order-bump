@@ -436,3 +436,28 @@
 /* Accessibility */
 .naxoorbu-bump-checkbox:focus-visible + .naxoorbu-bump-check-label { outline: 2px solid #6C63FF; outline-offset: 2px; }
 .naxoorbu-bump-headline:focus-within { outline: 2px solid #6C63FF; outline-offset: -2px; }
+
+/* ═══════════════════════════════════════
+   SLOTS (since 1.3.0): bumps outside WooCommerce's payment box, replaced when the checkout updates
+   ═══════════════════════════════════════ */
+.naxoorbu-bumps-slot:empty { display: none; }
+/* Pro's Checkout Design starts a new section here: 24px, as before the slot was added. */
+body.naxoorbu-cd .naxoorbu-bumps-slot[data-slot="before_payment"] > .naxoorbu-bump-wrap:first-child { margin-top: 24px; }
+
+
+/* Label above a bump in test mode (only store managers see it). */
+.naxoorbu-test-label {
+    display: inline-block;
+    margin: 12px 0 4px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: #fef3c7;
+    color: #78350f;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.6;
+}
+
+
+/* What extensions add at the end of a bump (e.g. a countdown), in Skins 1 to 3. */
+.naxoorbu-bump-wrap:not(.naxoorbu-layout-parts) > .naxoorbu-bump-extra { padding: 8px 14px; }

@@ -21,15 +21,18 @@ class Naxoorbu_Cart {
      * Add a bump product to the cart.
      *
      * @since 1.1.0
-     * @param int $pid     Product ID.
-     * @param int $qty     Quantity (clamped to 1–99).
-     * @param int $bump_id Bump post ID (0 = resolve from product).
+     * @since 1.3.0 Added $args.
+     * @param int   $pid     Product ID.
+     * @param int   $qty     Quantity (clamped to 1–99).
+     * @param int   $bump_id Bump post ID (0 = resolve from product).
+     * @param array $args    What the shopper chose, for extensions (e.g. product options): see the
+     *                       naxoorbu_resolve_bump_item filter. Comes from the request: never trust it.
      * @return array|WP_Error { added: bool, already: bool, cart_item_key: string } or error.
      */
-    public static function add_bump_product( $pid, $qty = 1, $bump_id = 0 ) {
+    public static function add_bump_product( $pid, $qty = 1, $bump_id = 0, $args = [] ) {
         $pid     = absint( $pid );
-        $qty     = max( 1, min( 99, intval( $qty ) ) );
         $bump_id = absint( $bump_id );
+        $args    = self::clean_args( $args );
 
         if ( ! $pid ) {
             return new WP_Error( 'invalid_product', __( 'Invalid product.', 'naxolabs-order-bump' ) );
@@ -39,11 +42,14 @@ class Naxoorbu_Cart {
         if ( ! $bump_id ) {
             $bump_id = self::find_bump_for_product( $pid );
         }
+        $qty = self::allowed_quantity( $qty, $pid, $bump_id );
 
         // Already added from a bump (e.g. the same bump ticked in two places on the page)?
         // Checked first: the checks below are for adding, and the item is already there.
-        $existing_key = self::find_bump_item_key( $pid );
-        if ( $existing_key ) {
+        // Only an item with chosen options goes on, as the shopper may have chosen others.
+        $existing_key  = self::find_bump_item_key( $pid );
+        $existing_item = $existing_key ? WC()->cart->get_cart_item( $existing_key ) : [];
+        if ( $existing_key && ( ! $args || empty( $existing_item['naxoorbu_offer_id'] ) || (int) $existing_item['naxoorbu_bump_id'] !== $bump_id ) ) {
             return [ 'added' => false, 'already' => true, 'cart_item_key' => $existing_key ];
         }
 
@@ -54,10 +60,47 @@ class Naxoorbu_Cart {
         }
 
         $bump_meta    = $bump_id ? get_post_meta( $bump_id, '_naxoorbu_settings', true ) : [];
+        $offers       = $bump_id ? Naxoorbu_Visibility::get_bump_products( $bump_id, $bump_meta ) : []; // Read before the cart changes.
         $replace_keys = self::replaced_by( $bump_meta );
 
         $product = wc_get_product( $pid );
-        if ( ! $product || ! self::can_offer( $product ) || ! self::fits_cart( $product, $replace_keys ) || ! $product->is_purchasable() || ! $product->is_in_stock() ) {
+        if ( ! $product || ! self::can_offer( $product, $bump_id ) ) {
+            return new WP_Error( 'product_unavailable', __( 'This product is not available.', 'naxolabs-order-bump' ) );
+        }
+
+        /**
+         * Filter which variation of an offered product is added, from what the shopper chose. The
+         * price does not come from here: it is always the variation's own, with the bump's discount.
+         *
+         * @since 1.3.0
+         * @param array|WP_Error $chosen  { variation_id: int, variation: string[] (attributes) }, or an
+         *                                error to refuse the request with its message.
+         * @param WC_Product     $product Offered product.
+         * @param int            $bump_id Bump ID.
+         * @param array          $args    What the shopper chose, from the request: never trust it.
+         */
+        $chosen = apply_filters( 'naxoorbu_resolve_bump_item', [ 'variation_id' => 0, 'variation' => [] ], $product, $bump_id, $args );
+        if ( is_wp_error( $chosen ) ) {
+            return $chosen;
+        }
+        $variation_id = absint( $chosen['variation_id'] ?? 0 );
+        $attributes   = (array) ( $chosen['variation'] ?? [] );
+        if ( $variation_id ) {
+            $product = wc_get_product( $variation_id );
+            if ( ! $product instanceof WC_Product_Variation || $product->get_parent_id() !== $pid || 'publish' !== $product->get_status() ) {
+                return new WP_Error( 'product_unavailable', __( 'This product is not available.', 'naxolabs-order-bump' ) );
+            }
+        } elseif ( $product instanceof WC_Product_Variable ) {
+            return new WP_Error( 'choose_options', __( 'Please choose the product options first.', 'naxolabs-order-bump' ) );
+        } elseif ( $product instanceof WC_Product_Variation ) {
+            // A variation is added with its own attributes (WooCommerce resolves its parent product).
+            $attributes = $product->get_variation_attributes();
+        }
+
+        if ( $existing_key && (int) $existing_item['variation_id'] === $variation_id && (array) $existing_item['variation'] === $attributes ) {
+            return [ 'added' => false, 'already' => true, 'cart_item_key' => $existing_key ];
+        }
+        if ( ! self::fits_cart( $product, array_merge( $replace_keys, array_filter( [ $existing_key ] ) ) ) || ! $product->is_purchasable() || ! $product->is_in_stock() ) {
             return new WP_Error( 'product_unavailable', __( 'This product is not available.', 'naxolabs-order-bump' ) );
         }
 
@@ -66,7 +109,17 @@ class Naxoorbu_Cart {
             return new WP_Error( 'already_in_cart', __( 'This product is already in your cart.', 'naxolabs-order-bump' ) );
         }
 
+        // Other options for an item that is there already: the new one takes its place. Items a
+        // "Replace" bump took out come back with it, and are replaced again below.
+        if ( $existing_key ) {
+            WC()->cart->remove_cart_item( $existing_key );
+            $replace_keys = self::replaced_by( $bump_meta );
+        }
+
         $cart_item_data = [];
+        if ( $variation_id ) {
+            $cart_item_data['naxoorbu_offer_id'] = $pid; // The bump lists the product, not the variation.
+        }
         if ( $bump_id ) {
             $cart_item_data['naxoorbu_bump_id'] = $bump_id;
 
@@ -75,13 +128,11 @@ class Naxoorbu_Cart {
             if ( $replace_keys ) {
                 $cart_item_data['naxoorbu_replaced'] = self::describe_items( $replace_keys );
             }
-            if ( is_array( $bump_meta ) && ! empty( $bump_meta['products'] ) ) {
-                foreach ( $bump_meta['products'] as $bp ) {
-                    if ( intval( $bp['id'] ) === $pid ) {
-                        $cart_item_data['naxoorbu_discount']      = floatval( $bp['discount'] ?? 0 );
-                        $cart_item_data['naxoorbu_discount_type'] = sanitize_text_field( $bp['discount_type'] ?? 'percentage' );
-                        break;
-                    }
+            foreach ( $offers as $bp ) {
+                if ( intval( $bp['id'] ?? 0 ) === $pid ) {
+                    $cart_item_data['naxoorbu_discount']      = floatval( $bp['discount'] ?? 0 );
+                    $cart_item_data['naxoorbu_discount_type'] = sanitize_text_field( $bp['discount_type'] ?? 'percentage' );
+                    break;
                 }
             }
         }
@@ -103,13 +154,14 @@ class Naxoorbu_Cart {
             WC()->cart->remove_cart_item( $key );
         }
 
-        // A variation is added with its own attributes (WooCommerce resolves its parent product).
-        $attributes    = $product instanceof WC_Product_Variation ? $product->get_variation_attributes() : [];
-        $cart_item_key = WC()->cart->add_to_cart( $pid, $qty, 0, $attributes, $cart_item_data );
+        $cart_item_key = WC()->cart->add_to_cart( $pid, $qty, $variation_id, $attributes, $cart_item_data );
         if ( ! $cart_item_key ) {
             // Not added: the replaced items come back as they were.
             foreach ( $replace_keys as $key ) {
                 WC()->cart->restore_cart_item( $key );
+            }
+            if ( $existing_key ) {
+                WC()->cart->restore_cart_item( $existing_key );
             }
             return new WP_Error( 'add_failed', __( 'Could not add product to cart.', 'naxolabs-order-bump' ) );
         }
@@ -117,6 +169,70 @@ class Naxoorbu_Cart {
         do_action( 'naxoorbu_bump_added_to_cart', $bump_id, $pid, $cart_item_key );
 
         return [ 'added' => true, 'already' => false, 'cart_item_key' => $cart_item_key ];
+    }
+
+    /**
+     * What the shopper chose, as sent by the browser: names and texts only, limited in number and
+     * length. Values can be slugs with encoded characters, so they are compared, never printed.
+     *
+     * @since 1.3.0
+     * @param mixed $raw Raw values (unslashed).
+     * @return string[]
+     */
+    private static function clean_args( $raw ) {
+        $clean = [];
+        foreach ( array_slice( is_array( $raw ) ? $raw : [], 0, 30, true ) as $name => $value ) {
+            if ( is_scalar( $value ) ) {
+                $clean[ sanitize_title( $name ) ] = mb_substr( wp_check_invalid_utf8( (string) $value ), 0, 200 );
+            }
+        }
+        return $clean;
+    }
+
+    /**
+     * Quantity a bump may add of a product.
+     *
+     * @since 1.3.0
+     * @param mixed $qty     Quantity asked for.
+     * @param int   $pid     Product ID the bump lists.
+     * @param int   $bump_id Bump ID.
+     * @return int
+     */
+    private static function allowed_quantity( $qty, $pid, $bump_id ) {
+        /**
+         * Filter the quantity a bump adds, or an added bump item is changed to (e.g. a minimum and maximum).
+         *
+         * @since 1.3.0
+         * @param int $qty     Quantity, 1 to 99.
+         * @param int $pid     Product ID the bump lists.
+         * @param int $bump_id Bump ID.
+         */
+        return max( 1, min( 99, (int) apply_filters( 'naxoorbu_bump_quantity', max( 1, min( 99, intval( $qty ) ) ), (int) $pid, (int) $bump_id ) ) );
+    }
+
+    /**
+     * Change the quantity of a product added from a bump.
+     *
+     * @since 1.3.0
+     * @param int $pid     Product ID.
+     * @param int $qty     Quantity.
+     * @param int $bump_id Bump post ID (0 = any bump).
+     * @return int|WP_Error The new quantity, or error.
+     */
+    public static function update_bump_quantity( $pid, $qty, $bump_id = 0 ) {
+        $key  = self::find_bump_item_key( absint( $pid ), absint( $bump_id ) );
+        $item = $key ? WC()->cart->get_cart_item( $key ) : [];
+        if ( ! $item ) {
+            return new WP_Error( 'not_in_cart', __( 'This offer is no longer in your cart.', 'naxolabs-order-bump' ) );
+        }
+
+        $product = $item['data'];
+        $qty     = $product->is_sold_individually() ? 1 : self::allowed_quantity( $qty, absint( $pid ), (int) $item['naxoorbu_bump_id'] );
+        if ( ! $product->has_enough_stock( $qty ) ) {
+            return new WP_Error( 'not_enough_stock', __( 'There is not enough stock for this quantity.', 'naxolabs-order-bump' ) );
+        }
+        WC()->cart->set_quantity( $key, $qty );
+        return $qty;
     }
 
     /**
@@ -169,14 +285,52 @@ class Naxoorbu_Cart {
     }
 
     /**
+     * Bump products in the cart, so the page can tick exactly those.
+     *
+     * @since 1.3.0
+     * @return string[] "bumpId:productId".
+     */
+    public static function get_bump_items() {
+        $items = [];
+        foreach ( WC()->cart->get_cart() as $item ) {
+            if ( ! empty( $item['naxoorbu_bump_id'] ) ) {
+                $items[] = (int) $item['naxoorbu_bump_id'] . ':' . self::item_offer_id( $item );
+            }
+        }
+        return array_values( array_unique( $items ) );
+    }
+
+    /**
      * Whether a product can be offered in a bump: added to the cart with one click, without
      * the shopper choosing options.
      *
      * @since 1.2.0
+     * @since 1.3.0 Added $bump_id.
+     * @param WC_Product $product Product.
+     * @param int        $bump_id Bump ID (0 = a bump that is being edited).
+     * @return bool
+     */
+    public static function can_offer( $product, $bump_id = 0 ) {
+        /**
+         * Filter whether a product can be offered in a bump (e.g. a variable product, where the
+         * shopper chooses the options inside the bump: see naxoorbu_resolve_bump_item).
+         *
+         * @since 1.3.0
+         * @param bool       $can_offer Whether it can be offered.
+         * @param WC_Product $product   Product.
+         * @param int        $bump_id   Bump ID (0 = a bump that is being edited).
+         */
+        return (bool) apply_filters( 'naxoorbu_can_offer_product', self::is_one_click( $product ), $product, (int) $bump_id );
+    }
+
+    /**
+     * Whether a product can be added to the cart without choosing options.
+     *
+     * @since 1.3.0
      * @param WC_Product $product Product.
      * @return bool
      */
-    public static function can_offer( $product ) {
+    private static function is_one_click( $product ) {
         // Class checks also cover types built on them (e.g. variable subscriptions).
         if ( $product instanceof WC_Product_Variable ) {
             return false;
@@ -234,18 +388,30 @@ class Naxoorbu_Cart {
      * @return string[] Cart item keys.
      */
     public static function replaced_by( $meta ) {
-        return is_array( $meta ) && 'replace' === ( $meta['behaviour'] ?? 'add' ) ? self::items_to_replace( $meta ) : [];
+        $replaces = is_array( $meta ) && 'replace' === ( $meta['behaviour'] ?? 'add' );
+        /**
+         * Filter whether a bump takes the place of the items that triggered it.
+         *
+         * @since 1.3.0
+         * @param bool  $replaces Whether its behaviour is "Replace".
+         * @param array $meta     Bump settings.
+         */
+        return is_array( $meta ) && apply_filters( 'naxoorbu_bump_replaces', $replaces, $meta ) ? self::items_to_replace( $meta ) : [];
     }
 
     /**
-     * The product a bump offers that a cart item holds: its variation when it is one, else the
-     * product. Bumps list variations by their own ID.
+     * The product a bump offers that a cart item holds: the listed product when the shopper chose its
+     * options in the bump, else its variation when it is one, else the product. Bumps list variations
+     * by their own ID.
      *
      * @since 1.2.0
      * @param array $item Cart item.
      * @return int
      */
     public static function item_offer_id( $item ) {
+        if ( ! empty( $item['naxoorbu_offer_id'] ) ) {
+            return (int) $item['naxoorbu_offer_id'];
+        }
         return (int) ( ! empty( $item['variation_id'] ) ? $item['variation_id'] : ( $item['product_id'] ?? 0 ) );
     }
 
@@ -262,7 +428,7 @@ class Naxoorbu_Cart {
             if ( (int) $bump_data['id'] !== (int) $bump_id ) continue;
 
             $offers_product = false;
-            foreach ( (array) ( $bump_data['meta']['products'] ?? [] ) as $bp ) {
+            foreach ( Naxoorbu_Visibility::get_bump_products( $bump_id, $bump_data['meta'] ?? [] ) as $bp ) {
                 if ( intval( $bp['id'] ?? 0 ) === (int) $pid ) {
                     $offers_product = true;
                     break;
@@ -425,13 +591,18 @@ class Naxoorbu_Cart {
             if ( ! $bump_id ) continue;
 
             $pid = self::item_offer_id( $item );
-            if ( ! self::bump_lists_product( $bump_id, $pid ) && self::is_bump_published( $bump_id ) ) {
+            if ( ! self::bump_lists_product( $bump_id, $pid ) && self::is_bump_on( $bump_id ) ) {
                 continue; // Not one of the offer's products: owned by another module.
             }
 
             if ( ! self::is_offer_available( $bump_id, $pid ) ) {
                 $invalid[ $key ] = $item['data'] ? $item['data']->get_name() : '';
             }
+        }
+
+        // Has the classic checkout load its totals again after it stops the order, as WooCommerce does for prices.
+        if ( $invalid && WC()->session ) {
+            WC()->session->set( 'refresh_totals', true );
         }
 
         foreach ( $invalid as $key => $name ) {
@@ -450,7 +621,7 @@ class Naxoorbu_Cart {
     }
 
     /**
-     * Whether a bump's saved settings list a product (regardless of publish status).
+     * Whether a bump offers a product (regardless of publish status).
      *
      * @param int $bump_id Bump ID.
      * @param int $pid     Product ID.
@@ -458,20 +629,23 @@ class Naxoorbu_Cart {
      */
     private static function bump_lists_product( $bump_id, $pid ) {
         $meta = get_post_meta( $bump_id, '_naxoorbu_settings', true );
-        foreach ( (array) ( $meta['products'] ?? [] ) as $bp ) {
+        foreach ( Naxoorbu_Visibility::get_bump_products( $bump_id, $meta ) as $bp ) {
             if ( intval( $bp['id'] ?? 0 ) === (int) $pid ) return true;
         }
         return false;
     }
 
     /**
-     * Whether a bump exists and is published.
+     * Whether a bump exists and is on for the current visitor: published, or in test mode for a store manager.
      *
      * @param int $bump_id Bump ID.
      * @return bool
      */
-    private static function is_bump_published( $bump_id ) {
-        return 'publish' === get_post_status( $bump_id ) && 'naxoorbu_order_bump' === get_post_type( $bump_id );
+    private static function is_bump_on( $bump_id ) {
+        if ( 'publish' === get_post_status( $bump_id ) ) {
+            return 'naxoorbu_order_bump' === get_post_type( $bump_id );
+        }
+        return current_user_can( 'manage_woocommerce' ) && Naxoorbu_Visibility::is_test_bump( $bump_id );
     }
 
     /**
@@ -486,13 +660,13 @@ class Naxoorbu_Cart {
             'post_type'      => 'naxoorbu_order_bump',
             'post_status'    => 'publish',
             'posts_per_page' => -1,
+            'orderby'        => Naxoorbu_Visibility::LIST_ORDER,
             'fields'         => 'ids',
         ] );
 
         foreach ( $bump_ids as $bid ) {
             $meta = get_post_meta( $bid, '_naxoorbu_settings', true );
-            if ( ! is_array( $meta ) || empty( $meta['products'] ) ) continue;
-            foreach ( $meta['products'] as $bp ) {
+            foreach ( Naxoorbu_Visibility::get_bump_products( $bid, $meta ) as $bp ) {
                 if ( intval( $bp['id'] ?? 0 ) === (int) $pid ) {
                     return (int) $bid;
                 }
@@ -599,9 +773,13 @@ class Naxoorbu_Cart {
      * @return array
      */
     public static function get_store_api_cart_item_data( $cart_item ) {
-        return [
+        $data = [
             'bump_id' => absint( $cart_item['naxoorbu_bump_id'] ?? 0 ),
         ];
+        if ( ! empty( $cart_item['naxoorbu_offer_id'] ) ) {
+            $data['offer_id'] = absint( $cart_item['naxoorbu_offer_id'] );
+        }
+        return $data;
     }
 
     /**
@@ -618,11 +796,17 @@ class Naxoorbu_Cart {
                 'context'     => [ 'view', 'edit' ],
                 'readonly'    => true,
             ],
+            'offer_id' => [
+                'description' => __( 'Product the order bump lists, when the shopper chose one of its variations.', 'naxolabs-order-bump' ),
+                'type'        => 'integer',
+                'context'     => [ 'view', 'edit' ],
+                'readonly'    => true,
+            ],
         ];
     }
 
     /**
-     * Store API callback: add/remove a bump product. The Store API recalculates
+     * Store API callback: add/remove a bump product, or change its quantity. The Store API recalculates
      * totals and returns the updated cart to the block checkout itself.
      *
      * @since 1.1.0
@@ -634,7 +818,9 @@ class Naxoorbu_Cart {
         $pid    = absint( $data['product_id'] ?? 0 );
 
         if ( 'add' === $action ) {
-            $result = self::add_bump_product( $pid, $data['qty'] ?? 1, $data['bump_id'] ?? 0 );
+            $result = self::add_bump_product( $pid, $data['qty'] ?? 1, $data['bump_id'] ?? 0, $data['args'] ?? [] );
+        } elseif ( 'quantity' === $action ) {
+            $result = self::update_bump_quantity( $pid, $data['qty'] ?? 1, $data['bump_id'] ?? 0 );
         } elseif ( 'remove' === $action ) {
             $result = self::remove_bump_product( $pid, $data['bump_id'] ?? 0 );
         } else {

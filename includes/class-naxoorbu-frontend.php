@@ -11,12 +11,24 @@ if ( ! defined( 'ABSPATH' ) ) exit;
  */
 class Naxoorbu_Frontend {
 
+    /**
+     * Places on the checkout a bump can show at, in the order of the page.
+     *
+     * @since 1.3.0
+     */
+    const POSITIONS = [ 'after_customer', 'before_order_review', 'before_payment', 'after_payment' ];
+
     public function __construct() {
         add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_assets' ] );
 
         // Classic checkout hooks
+        // Inside WooCommerce's columns, after or before what they hold: many themes float the columns
+        // (e.g. Astra, OceanWP, Storefront), and anything printed between them lands in the wrong place.
+        add_action( 'woocommerce_checkout_shipping', [ $this, 'render_after_customer' ], 50 );
+        add_action( 'woocommerce_checkout_order_review', [ $this, 'render_before_order_review' ], 5 );
         add_action( 'woocommerce_review_order_before_payment', [ $this, 'render_before_payment' ], 5 );
         add_action( 'woocommerce_review_order_before_submit',  [ $this, 'render_after_payment'  ], 5 );
+        add_filter( 'woocommerce_update_order_review_fragments', [ $this, 'add_slot_fragments' ] );
 
         // Invalidate bump cache when a bump is saved/updated/deleted
         add_action( 'save_post_naxoorbu_order_bump',   [ $this, 'clear_bump_cache' ] );
@@ -49,6 +61,7 @@ class Naxoorbu_Frontend {
      */
     public static function enqueue_classic_assets() {
         wp_enqueue_style(  'naxoorbu-frontend', NAXOORBU_URL . 'frontend/css/frontend.css', [], filemtime( plugin_dir_path( dirname( __FILE__ ) ) . 'frontend/css/frontend.css' ) );
+        self::enqueue_parts_style( 'naxoorbu-frontend' );
         wp_enqueue_script( 'naxoorbu-frontend', NAXOORBU_URL . 'frontend/js/frontend.js', ['jquery'], filemtime( plugin_dir_path( dirname( __FILE__ ) ) . 'frontend/js/frontend.js' ), true );
         wp_localize_script( 'naxoorbu-frontend', 'naxoorbuFrontend', [
             'ajaxUrl'         => admin_url('admin-ajax.php'),
@@ -58,6 +71,16 @@ class Naxoorbu_Frontend {
                 'connectionError' => __( 'Connection error. Please try again.', 'naxolabs-order-bump' ),
             ],
         ]);
+    }
+
+    /**
+     * Styles of the "parts" layout, the shared markup of the newer skins (see Naxoorbu_Skins).
+     *
+     * @since 1.3.0
+     * @param string $after Handle of the bump styles they build on.
+     */
+    public static function enqueue_parts_style( $after ) {
+        wp_enqueue_style( 'naxoorbu-parts', NAXOORBU_URL . 'frontend/css/parts.css', [ $after ], filemtime( NAXOORBU_PATH . 'frontend/css/parts.css' ) );
     }
 
     /**
@@ -75,7 +98,7 @@ class Naxoorbu_Frontend {
         $out = [];
 
         foreach ( Naxoorbu_Visibility::get_published_bumps() as $bump_data ) {
-            if ( ( $bump_data['meta']['position'] ?? 'before_payment' ) !== $position ) continue;
+            if ( self::get_position( $bump_data['meta'] ) !== $position ) continue;
             if ( ! in_array( 'checkout', self::get_placements( $bump_data ), true ) ) continue;
             if ( ! Naxoorbu_Visibility::is_visible( $bump_data ) ) continue;
 
@@ -93,6 +116,122 @@ class Naxoorbu_Frontend {
         return $out;
     }
 
+
+    /**
+     * Where on the checkout a bump shows. The positions added in 1.3.0 are saved in their own
+     * setting; `position` then holds the nearest one older versions know.
+     *
+     * @since 1.3.0
+     * @param array $meta Bump settings.
+     * @return string One of POSITIONS.
+     */
+    public static function get_position( $meta ) {
+        $position = ! empty( $meta['checkout_position'] ) ? $meta['checkout_position'] : ( $meta['position'] ?? 'before_payment' );
+        return in_array( $position, self::POSITIONS, true ) ? $position : 'before_payment';
+    }
+
+    /**
+     * Whether a bump that is on uses a position of the checkout, whatever its rules say now.
+     *
+     * @since 1.3.0
+     * @param string $position One of POSITIONS.
+     * @return bool
+     */
+    public static function is_position_used( $position ) {
+        foreach ( Naxoorbu_Visibility::get_published_bumps() as $bump_data ) {
+            if ( self::get_position( $bump_data['meta'] ) === $position && in_array( 'checkout', self::get_placements( $bump_data ), true ) ) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Texts for the price tags of a bump product, e.g. {{savings}}: the prices the shopper sees.
+     * Without a saving, the savings tags are empty.
+     *
+     * @since 1.3.0
+     * @param WC_Product $product Product.
+     * @param float      $offer   Price in the bump, see bump_price().
+     * @return string[] Tag => plain text.
+     */
+    public static function price_tags( $product, $offer ) {
+        return self::price_texts( self::price_html( $product, $offer ), floatval( $product->get_regular_price() ), $offer );
+    }
+
+    /**
+     * Texts for the price tags from amounts in the shopper's currency.
+     *
+     * @since 1.3.0
+     * @param string $price_html Price in the bump, as shown.
+     * @param float  $regular    Regular price.
+     * @param float  $offer      Price in the bump.
+     * @return string[] Tag => plain text.
+     */
+    public static function price_texts( $price_html, $regular, $offer ) {
+        $plain  = function ( $html ) { return html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' ); };
+        $saving = round( $regular, wc_get_price_decimals() ) - round( $offer, wc_get_price_decimals() );
+        // Rounded down, never up; the tiny addition undoes float noise (20% would become 19).
+        $percent = $saving > 0 && $regular > 0 ? (int) floor( $saving / $regular * 100 + 0.0001 ) : 0;
+
+        return [
+            '{{price}}'           => $plain( $price_html ),
+            '{{regular_price}}'   => $plain( wc_price( $regular ) ),
+            '{{savings}}'         => $saving > 0 ? $plain( wc_price( $saving ) ) : '',
+            '{{savings_percent}}' => $percent > 0 ? $percent . '%' : '',
+        ];
+    }
+
+    /**
+     * Fill in {{product_name}} and the price tags in a bump text, the same for both checkouts.
+     *
+     * @since 1.3.0
+     * @param string   $text Text or HTML with tags.
+     * @param string   $name Product name.
+     * @param string[] $tags See price_tags().
+     * @param bool     $html Whether $text is HTML (the values are then escaped).
+     * @return string
+     */
+    public static function merge_tags( $text, $name, $tags, $html = true ) {
+        $values = [ '{{product_name}}' => $html ? $name : html_entity_decode( $name, ENT_QUOTES, 'UTF-8' ) ] + $tags; // Names can hold "&amp;".
+        return strtr( (string) $text, $html ? array_map( 'esc_html', $values ) : $values );
+    }
+
+    /**
+     * Badge text with its tags filled in; empty when it announces a saving and there is none.
+     *
+     * @since 1.3.0
+     * @param string   $text Badge text.
+     * @param string   $name Product name.
+     * @param string[] $tags See price_tags().
+     * @return string Plain text.
+     */
+    public static function merge_badge( $text, $name, $tags ) {
+        foreach ( [ '{{savings}}', '{{savings_percent}}' ] as $tag ) {
+            if ( '' === $tags[ $tag ] && false !== strpos( (string) $text, $tag ) ) return '';
+        }
+        return self::merge_tags( $text, $name, $tags, false );
+    }
+
+    /**
+     * The settings of one product of a bump, as they count for the current shopper.
+     *
+     * @since 1.3.0
+     * @param array $pm      { id, discount, discount_type, qty, description }.
+     * @param int   $bump_id Bump ID.
+     * @return array
+     */
+    public static function product_settings( $pm, $bump_id ) {
+        /**
+         * Filter the settings of a bump product before its price is worked out for display
+         * (e.g. another discount for a group of shoppers). The cart has its own filter,
+         * naxoorbu_cart_item_data: use both.
+         *
+         * @since 1.3.0
+         * @param array $pm         { id, discount, discount_type, qty, description }.
+         * @param int   $bump_id    Bump ID.
+         * @param int   $product_id Product ID.
+         */
+        return (array) apply_filters( 'naxoorbu_bump_product_settings', $pm, (int) $bump_id, (int) ( $pm['id'] ?? 0 ) );
+    }
 
     /**
      * Colour of the highlighted (<mark>) words in a bump's headline — shared by the
@@ -115,30 +254,24 @@ class Naxoorbu_Frontend {
      *
      * @since 1.1.0
      * @param array $meta Bump settings.
-     * @return array { skin: string, layout: 'skin1'|'skin2', bg_color: string, text_color: string }
+     * @return array { skin: string, layout: 'skin1'|'skin2'|'parts', bg_color: string, text_color: string }
      */
     public static function get_skin_style( $meta ) {
         $skin = $meta['skin'] ?? 'skin1';
-        if ( ! in_array( $skin, (array) apply_filters( 'naxoorbu_allowed_skins', array( 'skin1', 'skin2' ) ), true ) ) {
+        if ( ! in_array( $skin, Naxoorbu_Skins::allowed(), true ) ) {
             $skin = 'skin1';
         }
-
-        /**
-         * Filter the base layout a skin is built on: 'skin1' (header row) or 'skin2'
-         * (content first, call-to-action row at the bottom). Skins only add CSS on top.
-         *
-         * @since 1.1.0
-         * @param string $layout Base layout.
-         * @param string $skin   Skin slug.
-         */
-        $layout = apply_filters( 'naxoorbu_skin_layout', in_array( $skin, array( 'skin2', 'skin3' ), true ) ? 'skin2' : 'skin1', $skin );
-        $layout = 'skin2' === $layout ? 'skin2' : 'skin1';
+        $layout = Naxoorbu_Skins::layout( $skin );
 
         // Resolve header colors per skin (extensible for Pro skins).
-        $skin_color_map = apply_filters( 'naxoorbu_skin_color_defaults', array(
-            'skin1' => array( 'bg' => '#FFFDE7', 'text' => '#155724' ),
-            'skin2' => array( 'bg' => '#e8f7f9', 'text' => '#155724' ),
-        ) );
+        $skin_color_map = [];
+        foreach ( Naxoorbu_Skins::registry() as $slug => $registered ) {
+            $skin_color_map[ $slug ] = [
+                'bg'   => $registered['colors']['bg']['default'] ?? '#ffffff',
+                'text' => $registered['colors']['text']['default'] ?? '#1f2937',
+            ];
+        }
+        $skin_color_map = apply_filters( 'naxoorbu_skin_color_defaults', $skin_color_map );
         $skin_key       = isset( $skin_color_map[ $skin ] ) ? $skin : 'skin1';
         $color_defaults = $skin_color_map[ $skin_key ];
 
@@ -150,13 +283,62 @@ class Naxoorbu_Frontend {
         );
     }
 
+    public function render_after_customer() {
+        if ( ! $this->is_block_checkout() && self::is_position_used( 'after_customer' ) ) $this->render_slot( 'after_customer' );
+    }
+    public function render_before_order_review() {
+        if ( ! $this->is_block_checkout() && self::is_position_used( 'before_order_review' ) ) $this->render_slot( 'before_order_review' );
+    }
     public function render_before_payment() {
         if ( $this->is_block_checkout() ) return; // The block checkout renders bumps via blocks-checkout.js.
-        $this->render_bumps('before_payment');
+        $this->render_slot( 'before_payment' );
     }
     public function render_after_payment() {
         if ( $this->is_block_checkout() ) return; // The block checkout renders bumps via blocks-checkout.js.
         $this->render_bumps('after_payment');
+    }
+
+    /**
+     * Bumps of a position outside WooCommerce's payment box, in an element WooCommerce can replace
+     * when the checkout updates (the payment box is replaced as a whole). Printed even when empty,
+     * so a bump can appear once the cart or the address matches its rules.
+     *
+     * @since 1.3.0
+     * @param string $position Checkout position.
+     */
+    private function render_slot( $position ) {
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in render_single_bump().
+        echo $this->get_slot( $position );
+    }
+
+    /**
+     * Markup of render_slot().
+     *
+     * @since 1.3.0
+     * @param string $position Checkout position.
+     * @return string
+     */
+    private function get_slot( $position ) {
+        ob_start();
+        $this->render_bumps( $position );
+        return sprintf( '<div class="naxoorbu-bumps-slot" data-slot="%1$s">%2$s</div>', esc_attr( $position ), trim( ob_get_clean() ) );
+    }
+
+    /**
+     * Classic checkout: send the bumps outside the payment box with every update of the checkout.
+     *
+     * @since 1.3.0
+     * @param array $fragments Selector => HTML.
+     * @return array
+     */
+    public function add_slot_fragments( $fragments ) {
+        if ( $this->is_block_checkout() ) return $fragments;
+
+        foreach ( [ 'after_customer', 'before_order_review', 'before_payment' ] as $position ) {
+            if ( 'before_payment' !== $position && ! self::is_position_used( $position ) ) continue;
+            $fragments[ '.naxoorbu-bumps-slot[data-slot="' . $position . '"]' ] = $this->get_slot( $position );
+        }
+        return $fragments;
     }
 
     private function render_bumps( $position ) {
@@ -168,7 +350,7 @@ class Naxoorbu_Frontend {
          * Fires before bump rendering on checkout.
          *
          * @param array  $bumps    List of bump data arrays.
-         * @param string $position Checkout position (before_payment|after_payment).
+         * @param string $position Checkout position, one of POSITIONS.
          */
         do_action( 'naxoorbu_before_checkout', $bumps, $position );
 
@@ -207,13 +389,15 @@ class Naxoorbu_Frontend {
      *                                (at checkout they stay, so they can be unticked).
      *     @type bool  $compact       Headline and price only, without the image and description
      *                                (e.g. a small mini-cart dropdown). Default false.
+     *     @type string $place        Where the list is on the page (e.g. 'cart'), for element IDs that stay
+     *                                unique when a bump shows twice. Default 'checkout'. Since 1.3.0.
      * }
      */
     public static function render_bump_list( $bumps, $args = [] ) {
         $args = wp_parse_args( $args, [ 'skip_products' => [], 'skip_added' => false, 'compact' => false ] );
         foreach ( $bumps as $b ) {
             ob_start();
-            self::render_single_bump( $b['id'], $b['meta'], $args );
+            self::render_single_bump( $b['id'], $b['meta'], [ 'test' => ! empty( $b['test'] ) ] + $args );
             $html = ob_get_clean();
 
             /**
@@ -223,9 +407,23 @@ class Naxoorbu_Frontend {
              * @param int    $bump_id The bump post ID.
              * @param array  $meta    The bump settings.
              */
+            $html = apply_filters( 'naxoorbu_bump_html', $html, $b['id'], $b['meta'] );
+            if ( ! empty( $b['test'] ) && '' !== trim( $html ) ) {
+                echo '<div class="naxoorbu-test-label">' . esc_html( self::test_label() ) . '</div>';
+            }
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML is built safely above, filter allows customization
-            echo apply_filters( 'naxoorbu_bump_html', $html, $b['id'], $b['meta'] );
+            echo $html;
         }
+    }
+
+    /**
+     * Label above a bump in test mode, for store managers.
+     *
+     * @since 1.3.0
+     * @return string
+     */
+    public static function test_label() {
+        return __( 'Test mode: shoppers do not see this offer', 'naxolabs-order-bump' );
     }
 
     /**
@@ -259,11 +457,175 @@ class Naxoorbu_Frontend {
         if ( class_exists( 'WC_Subscriptions_Product' ) && WC_Subscriptions_Product::is_subscription( $product ) ) {
             $html = WC_Subscriptions_Product::get_price_string( $product, [ 'price' => $html ] );
         }
-        return $html;
+        /**
+         * Filter the price of a bump product as shown to the shopper.
+         *
+         * @since 1.3.0
+         * @param string     $html    Price HTML.
+         * @param WC_Product $product Product.
+         * @param float      $amount  Price.
+         */
+        return (string) apply_filters( 'naxoorbu_bump_price_html', $html, $product, $amount );
+    }
+
+    /**
+     * One product of a bump of the "parts" layout as the store shows it, for the preview on the edit
+     * screen: with a sample product while the bump has none. No cart, rules or tracking involved.
+     *
+     * @since 1.3.0
+     * @param int   $bump_id Bump ID (0 for a new bump).
+     * @param array $meta    Clean bump settings.
+     * @param int   $index   Which of the bump's products to show.
+     * @return string HTML.
+     */
+    public static function preview_bump( $bump_id, $meta, $index = 0 ) {
+        ob_start();
+        self::render_parts_bump( self::preview_values( $bump_id, $meta, $index ) );
+        return trim( ob_get_clean() );
+    }
+
+    /**
+     * Values for render_parts_bump() for a preview, see preview_bump().
+     *
+     * @since 1.3.0
+     * @param int   $bump_id Bump ID (0 for a new bump).
+     * @param array $meta    Clean bump settings.
+     * @param int   $index   Which of the bump's products to show.
+     * @return array
+     */
+    public static function preview_values( $bump_id, $meta, $index = 0 ) {
+        $products = array_values( (array) ( $meta['products'] ?? [] ) );
+        $pm       = $products[ $index ] ?? $products[0] ?? [];
+        $product  = $pm ? wc_get_product( $pm['id'] ?? 0 ) : null;
+        if ( ! $product ) {
+            $pm      = [ 'discount' => 20, 'discount_type' => 'percentage', 'qty' => 1, 'description' => __( 'A short text about the product.', 'naxolabs-order-bump' ) ];
+            $product = new WC_Product_Simple();
+            $product->set_name( __( 'Product name', 'naxolabs-order-bump' ) );
+            $product->set_regular_price( '100' );
+            $product->set_price( '100' );
+        }
+
+        $offer   = self::bump_price( $product, $pm );
+        $regular = floatval( $product->get_regular_price() );
+        $image   = '';
+        if ( ! empty( $meta['show_product_image'] ) ) {
+            $image = 'custom' === ( $meta['image_type'] ?? 'product' ) && ! empty( $meta['image_custom_url'] )
+                ? $meta['image_custom_url']
+                : ( wp_get_attachment_image_url( $product->get_image_id(), 'woocommerce_thumbnail' ) ?: wc_placeholder_img_src( 'woocommerce_thumbnail' ) );
+        }
+
+        $price_html = '<div class="naxoorbu-bump-prices">'
+            . ( ! empty( $meta['show_original_price'] ) && $regular > $offer ? '<del class="naxoorbu-price-orig">' . wc_price( $regular ) . '</del>' : '' )
+            . '<span class="naxoorbu-price-final">' . self::price_html( $product, $offer ) . '</span></div>';
+
+        $tags  = self::price_tags( $product, $offer );
+        $parts = Naxoorbu_Skins::parts( $bump_id, $meta );
+
+        return [
+            'id'          => 'naxoorbu-preview-item',
+            'input_id'    => 'naxoorbu-preview-item-input',
+            'skin'        => self::get_skin_style( $meta )['skin'],
+            'parts'       => $parts,
+            'highlight'   => self::highlight_color( $meta ),
+            'product_id'  => $product->get_id(),
+            'bump_id'     => $bump_id,
+            'bump_name'   => '',
+            'qty'         => intval( $pm['qty'] ?? 1 ),
+            'name'        => $product->get_name(),
+            'price'       => $offer,
+            'added'       => false,
+            'badge'       => self::merge_badge( Naxoorbu_Skins::badge( $meta, 'parts' === self::get_skin_style( $meta )['layout'] ? $parts : null ), $product->get_name(), $tags ),
+            'image'       => $image,
+            'headline'    => self::merge_tags( wp_kses_post( $meta['headline'] ?? '' ), $product->get_name(), $tags ),
+            'description' => wpautop( self::merge_tags( $pm['description'] ?? '', $product->get_name(), $tags ) ),
+            'price_html'  => $price_html,
+        ];
+    }
+
+    /**
+     * Print a bump of the "parts" layout, the one markup of all newer skins. PartsBump in
+     * blocks-checkout.js prints the same structure: change both together.
+     *
+     * The description is printed even when empty (and then hidden), so that an A/B test can fill it.
+     *
+     * @since 1.3.0
+     * @param array $b Values computed in render_single_bump(); see there.
+     */
+    public static function render_parts_bump( $b ) {
+        $parts   = $b['parts'];
+        $classes = array_merge(
+            [ 'naxoorbu-bump-wrap', 'naxoorbu-layout-parts', 'naxoorbu-skin-' . $b['skin'] ],
+            $parts['classes'],
+            $b['added'] ? [ 'naxoorbu-bump-is-added' ] : [],
+            '' !== (string) $b['badge'] ? [ 'naxoorbu-has-badge' ] : []
+        );
+        $style = '--naxoorbu-highlight:' . $b['highlight'] . ';';
+        foreach ( $parts['vars'] as $name => $value ) {
+            $style .= $name . ':' . $value . ';';
+        }
+        ?>
+        <div class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>"
+             style="<?php echo esc_attr( $style ); ?>"
+             id="<?php echo esc_attr( $b['id'] ); ?>"
+             data-product-id="<?php echo intval( $b['product_id'] ); ?>"
+             data-bump-id="<?php echo intval( $b['bump_id'] ); ?>"
+             data-qty="<?php echo intval( $b['qty'] ); ?>"
+             data-bump-name="<?php echo esc_attr( $b['bump_name'] ); ?>"
+             data-name="<?php echo esc_attr( $b['name'] ); ?>"
+             data-price="<?php echo esc_attr( $b['price'] ); ?>">
+            <?php if ( '' !== (string) $b['badge'] ) : ?>
+                <div class="naxoorbu-bump-badge"><?php echo esc_html( $b['badge'] ); ?></div>
+            <?php endif; ?>
+            <?php if ( $b['image'] && ! in_array( 'naxoorbu-media-none', $parts['classes'], true ) ) : ?>
+                <div class="naxoorbu-part-media"><img src="<?php echo esc_url( $b['image'] ); ?>" alt="<?php echo esc_attr( $b['name'] ); ?>"></div>
+            <?php endif; ?>
+            <div class="naxoorbu-part-main">
+                <label class="naxoorbu-part-title" for="<?php echo esc_attr( $b['input_id'] ); ?>"><span class="naxoorbu-bump-headline-text"><?php echo wp_kses_post( $b['headline'] ); ?></span></label>
+                <?php
+                $text    = trim( wp_kses_post( $b['description'] ) );
+                $details = '' !== $text ? $parts['labels']['details'] : '';
+                if ( '' !== $details ) :
+                    ?>
+                    <details class="naxoorbu-part-details"><summary><?php echo esc_html( $details ); ?></summary><div class="naxoorbu-bump-description"><?php echo $text; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_kses_post() above. ?></div></details>
+                <?php else : ?>
+                <div class="naxoorbu-bump-description"><?php echo $text; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_kses_post() above. ?></div>
+                <?php endif; ?>
+            </div>
+            <div class="naxoorbu-part-price" id="<?php echo esc_attr( $b['input_id'] ); ?>-price"><?php echo wp_kses_post( trim( $b['price_html'] ) ); ?></div>
+            <label class="naxoorbu-part-control">
+                <input type="checkbox" id="<?php echo esc_attr( $b['input_id'] ); ?>" class="naxoorbu-bump-checkbox" aria-describedby="<?php echo esc_attr( $b['input_id'] ); ?>-price" <?php checked( $b['added'] ); ?>>
+                <span class="naxoorbu-bump-checkmark" aria-hidden="true"></span>
+                <span class="naxoorbu-part-control-label"><span class="naxoorbu-part-add"><?php echo esc_html( $parts['labels']['add'] ); ?></span><span class="naxoorbu-part-added"><?php echo esc_html( $parts['labels']['added'] ); ?></span></span>
+            </label>
+            <?php echo $b['extras'] ?? ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Printed by extensions, see render_extras(). ?>
+        </div>
+        <?php
+    }
+
+    /**
+     * Let extensions print something at the end of a bump (e.g. a countdown). The block checkout has
+     * the JavaScript filter `naxoorbu.bumpExtras` for the same.
+     *
+     * @since 1.3.0
+     * @param int   $bump_id    Bump ID.
+     * @param int   $product_id Product ID.
+     * @param array $meta       Bump settings.
+     */
+    private static function render_extras( $bump_id, $product_id, $meta ) {
+        /**
+         * Fires at the end of each bump product, inside its box. Output must be escaped; an element
+         * with the class naxoorbu-bump-extra fits every skin.
+         *
+         * @since 1.3.0
+         * @param int   $bump_id    Bump ID.
+         * @param int   $product_id Product ID.
+         * @param array $meta       Bump settings.
+         */
+        do_action( 'naxoorbu_after_bump_content', $bump_id, $product_id, $meta );
     }
 
     private static function render_single_bump( $bump_id, $meta, $args = [ 'skip_products' => [], 'skip_added' => false, 'compact' => false ] ) {
-        $products_meta = $meta['products'] ?? [];
+        $products_meta = Naxoorbu_Visibility::get_bump_products( $bump_id, $meta );
         if ( empty($products_meta) ) return;
 
         /**
@@ -275,8 +637,6 @@ class Naxoorbu_Frontend {
         do_action( 'naxoorbu_before_bump_render', $bump_id, $meta );
 
         $headline        = $meta['headline']  ?? 'Yes! Add {{product_name}} to my order';
-        $show_badge      = !empty( $meta['show_badge'] );
-        $badge_text      = $meta['badge_text'] ?? 'Special Offer';
         $show_orig       = !empty( $meta['show_original_price'] );
         $skin_style         = self::get_skin_style( $meta );
         $skin               = $skin_style['skin'];
@@ -288,6 +648,10 @@ class Naxoorbu_Frontend {
         $img_position    = $meta['image_position'] ?? 'left';
         $img_custom_url  = $meta['image_custom_url'] ?? '';
 
+        $parts           = 'parts' === $skin_style['layout'] ? Naxoorbu_Skins::parts( $bump_id, $meta ) : null;
+        $badge_template  = Naxoorbu_Skins::badge( $meta, $parts );
+        $show_badge      = '' !== $badge_template;
+
         $offered_ids = Naxoorbu_Visibility::get_offered_product_ids( [ 'id' => $bump_id, 'meta' => $meta ] );
 
         foreach ( $products_meta as $idx => $pm ) {
@@ -297,26 +661,27 @@ class Naxoorbu_Frontend {
 
             $product = wc_get_product( $pm['id'] ?? 0 );
             if ( !$product ) continue;
+            $pm = self::product_settings( $pm, $bump_id );
 
-            /**
-             * Triggered when a bump product is rendered on checkout.
-             * 
-             * @param int $bump_id    Bump ID.
-             * @param int $product_id Product ID.
-             */
-            do_action( 'naxoorbu_bump_rendered', $bump_id, $product->get_id() );
+            if ( empty( $args['test'] ) ) { // The store manager's own tests are not counted.
+                /**
+                 * Triggered when a bump product is rendered on checkout.
+                 *
+                 * @param int $bump_id    Bump ID.
+                 * @param int $product_id Product ID.
+                 */
+                do_action( 'naxoorbu_bump_rendered', $bump_id, $product->get_id() );
+            }
 
             $regular     = floatval( $product->get_regular_price() );
             $offer_price = self::bump_price( $product, $pm );
 
             $prod_name    = $product->get_name();
-            $description  = mb_substr( $pm['description'] ?? '', 0, 2000 );
+            $tags         = self::price_tags( $product, $offer_price );
+            $description  = self::merge_tags( mb_substr( $pm['description'] ?? '', 0, 2000 ), $prod_name, $tags );
+            $badge_text   = self::merge_badge( $badge_template, $prod_name, $tags );
             $in_cart      = Naxoorbu_Visibility::has_bump_item_in_cart( $bump_id, $product->get_id() );
-            $headline_html = str_replace(
-                '{{product_name}}',
-                esc_html($prod_name),
-                wp_kses_post($headline)
-            );
+            $headline_html = self::merge_tags( wp_kses_post( $headline ), $prod_name, $tags );
 
             // Build image HTML if enabled
             $img_html = '';
@@ -348,7 +713,36 @@ class Naxoorbu_Frontend {
                 <?php endif; ?>
                 <span class="naxoorbu-price-final"><?php echo wp_kses_post( self::price_html( $product, $offer_price ) ); ?></span>
             </div>
-            <?php $price_html = ob_get_clean(); ?>
+            <?php
+            $price_html = ob_get_clean();
+
+            if ( $parts ) {
+                ob_start();
+                self::render_extras( $bump_id, $product->get_id(), $meta );
+                $extras = ob_get_clean();
+                self::render_parts_bump( [
+                    'extras'      => $extras,
+                    'id'          => $wrap_id,
+                    'input_id'    => $wrap_id . '-' . sanitize_html_class( $args['place'] ?? 'checkout' ),
+                    'skin'        => $skin,
+                    'parts'       => $parts,
+                    'highlight'   => self::highlight_color( $meta ),
+                    'product_id'  => $product->get_id(),
+                    'bump_id'     => $bump_id,
+                    'bump_name'   => get_post_field( 'post_title', $bump_id ),
+                    'qty'         => intval( $pm['qty'] ?? 1 ),
+                    'name'        => $prod_name,
+                    'price'       => wc_format_decimal( $offer_price, wc_get_price_decimals() ),
+                    'added'       => $in_cart,
+                    'badge'       => $show_badge ? $badge_text : '',
+                    'image'       => $img_html ? $img_src : '',
+                    'headline'    => $headline_html,
+                    'description' => '' !== $description ? wpautop( $description ) : '',
+                    'price_html'  => $price_html,
+                ] );
+                continue;
+            }
+            ?>
 
             <div class="naxoorbu-bump-wrap naxoorbu-skin-<?php echo esc_attr( $skin ); ?> <?php echo esc_attr( $added_class ); ?> <?php echo ( $show_badge && $badge_text ) ? 'naxoorbu-has-badge' : ''; ?>"
                  style="--naxoorbu-header-color:<?php echo esc_attr( $header_color ); ?>;--naxoorbu-header-text:<?php echo esc_attr( $header_text_color ); ?>;--naxoorbu-highlight:<?php echo esc_attr( self::highlight_color( $meta ) ); ?>;"
@@ -392,6 +786,7 @@ class Naxoorbu_Frontend {
                         </label>
                         <?php echo wp_kses_post( $price_html ); ?>
                     </div>
+                    <?php self::render_extras( $bump_id, $product->get_id(), $meta ); ?>
 
                 <?php else: ?>
                     <!-- ═══ SKIN 1: Classic yellow header ═══ -->
@@ -428,6 +823,7 @@ class Naxoorbu_Frontend {
                             <?php endif; ?>
                         </div>
                     <?php endif; ?>
+                    <?php self::render_extras( $bump_id, $product->get_id(), $meta ); ?>
 
                 <?php endif; ?>
             </div>

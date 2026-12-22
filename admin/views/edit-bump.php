@@ -45,6 +45,10 @@ $can_edit = ! $edit_id || Naxoorbu_Admin::can_edit_bump( $edit_id );
             <span id="naxoorbu-status-label" style="font-weight:600;font-size:13px;">
                 <?php echo $meta['bump_status'] === 'publish' ? esc_html__( 'Active', 'naxolabs-order-bump' ) : esc_html__( 'Inactive', 'naxolabs-order-bump' ); ?>
             </span>
+            <label id="naxoorbu-test-mode" class="naxoorbu-checkbox-label"<?php echo 'publish' === $meta['bump_status'] ? ' hidden' : ''; ?>>
+                <input type="checkbox" form="naxoorbu-edit-form" name="naxoorbu_settings[test_mode]" value="1" <?php checked( ! empty( $meta['test_mode'] ) ); ?>>
+                <?php esc_html_e( 'Test mode (only store managers see it)', 'naxolabs-order-bump' ); ?>
+            </label>
             <button form="naxoorbu-edit-form" type="submit" class="naxoorbu-btn naxoorbu-btn-primary" <?php disabled( ! $can_edit ); ?>>💾 <?php esc_html_e( 'Save', 'naxolabs-order-bump' ); ?></button>
         </div>
     </div>
@@ -62,6 +66,23 @@ $can_edit = ! $edit_id || Naxoorbu_Admin::can_edit_bump( $edit_id );
         <div class="naxoorbu-notice naxoorbu-notice-info">🔒 <span><?php echo wp_kses_post( Naxoorbu_Admin::bump_locked_message( $edit_id ) ); ?></span></div>
     <?php endif; ?>
 
+    <?php if ( ! $edit_id ) : ?>
+        <div class="naxoorbu-card naxoorbu-offers">
+            <div class="naxoorbu-card-body">
+                <strong><?php esc_html_e( 'Start with a ready-made offer', 'naxolabs-order-bump' ); ?></strong>
+                <span class="naxoorbu-help"><?php esc_html_e( 'It fills in the texts and the skin. You choose the product.', 'naxolabs-order-bump' ); ?></span>
+                <div class="naxoorbu-offers-list">
+                    <?php foreach ( Naxoorbu_Offer_Templates::all() as $naxoorbu_offer_slug => $naxoorbu_offer ) :
+                        $naxoorbu_offer_on = $offer_template && $offer_template['slug'] === $naxoorbu_offer_slug;
+                        ?>
+                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=naxoorbu-edit&template=' . $naxoorbu_offer_slug ) ); ?>"<?php echo $naxoorbu_offer_on ? ' aria-current="true"' : ''; ?>><span aria-hidden="true"><?php echo esc_html( $naxoorbu_offer['icon'] ?? '' ); ?></span> <?php echo esc_html( $naxoorbu_offer['label'] ?? $naxoorbu_offer_slug ); ?></a>
+                    <?php endforeach; ?>
+                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=naxoorbu-edit' ) ); ?>"<?php echo $offer_template ? '' : ' aria-current="true"'; ?>><?php esc_html_e( 'Start blank', 'naxolabs-order-bump' ); ?></a>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="naxoorbu-edit-form"<?php echo $can_edit ? '' : ' inert'; ?>>
         <?php wp_nonce_field( 'naxoorbu_save_bump', 'naxoorbu_nonce' ); ?>
         <input type="hidden" name="action"  value="naxoorbu_save_bump">
@@ -72,7 +93,7 @@ $can_edit = ! $edit_id || Naxoorbu_Admin::can_edit_bump( $edit_id );
         <div class="naxoorbu-name-bar">
             <label class="naxoorbu-label"><?php esc_html_e( 'Bump Name (Internal):', 'naxolabs-order-bump' ); ?></label>
             <input type="text" name="bump_title"
-                   value="<?php echo esc_attr( $bump ? $bump->post_title : '' ); ?>"
+                   value="<?php echo esc_attr( $bump ? $bump->post_title : ( $offer_template['title'] ?? '' ) ); ?>"
                    class="naxoorbu-input naxoorbu-input-name"
                    placeholder="<?php esc_attr_e( 'e.g. Accounting Upsell', 'naxolabs-order-bump' ); ?>" required>
         </div>
@@ -109,6 +130,15 @@ $can_edit = ! $edit_id || Naxoorbu_Admin::can_edit_bump( $edit_id );
                                     esc_html__( 'Wrap words in %1$s to highlight them, e.g. %2$s.', 'naxolabs-order-bump' ),
                                     '<code>' . esc_html( '<mark>…</mark>' ) . '</code>',
                                     '<code>' . esc_html( '<mark>Yes!</mark>' ) . '</code>'
+                                );
+                                ?>
+                            </p>
+                            <p class="naxoorbu-help">
+                                <?php
+                                printf(
+                                    /* translators: 1 to 4: template tag codes */
+                                    esc_html__( 'Prices, also in the badge and the descriptions: %1$s, %2$s, %3$s and %4$s. Without a saving, the savings tags stay empty and a badge with one of them is hidden.', 'naxolabs-order-bump' ),
+                                    '<code>{{price}}</code>', '<code>{{regular_price}}</code>', '<code>{{savings}}</code>', '<code>{{savings_percent}}</code>'
                                 );
                                 ?>
                             </p>
@@ -206,9 +236,12 @@ $can_edit = ! $edit_id || Naxoorbu_Admin::can_edit_bump( $edit_id );
                         <div class="naxoorbu-card-body naxoorbu-grid-2">
                             <div class="naxoorbu-field">
                                 <label class="naxoorbu-label"><?php esc_html_e( 'Position on Checkout', 'naxolabs-order-bump' ); ?></label>
+                                <?php $naxoorbu_position = Naxoorbu_Frontend::get_position( $meta ); ?>
                                 <select name="naxoorbu_settings[position]" class="naxoorbu-select">
-                                    <option value="before_payment" <?php selected( $meta['position'], 'before_payment' ); ?>><?php esc_html_e( 'Before Payment Button (Default)', 'naxolabs-order-bump' ); ?></option>
-                                    <option value="after_payment" <?php selected( $meta['position'], 'after_payment' ); ?>><?php esc_html_e( 'After Payment Button', 'naxolabs-order-bump' ); ?></option>
+                                    <option value="after_customer" <?php selected( $naxoorbu_position, 'after_customer' ); ?>><?php esc_html_e( 'After Customer Details', 'naxolabs-order-bump' ); ?></option>
+                                    <option value="before_order_review" <?php selected( $naxoorbu_position, 'before_order_review' ); ?>><?php esc_html_e( 'Before Order Summary', 'naxolabs-order-bump' ); ?></option>
+                                    <option value="before_payment" <?php selected( $naxoorbu_position, 'before_payment' ); ?>><?php esc_html_e( 'Before Payment Button (Default)', 'naxolabs-order-bump' ); ?></option>
+                                    <option value="after_payment" <?php selected( $naxoorbu_position, 'after_payment' ); ?>><?php esc_html_e( 'After Payment Button', 'naxolabs-order-bump' ); ?></option>
                                 </select>
                             </div>
                             <?php
@@ -221,37 +254,55 @@ $can_edit = ! $edit_id || Naxoorbu_Admin::can_edit_bump( $edit_id );
                              */
                             do_action( 'naxoorbu_admin_after_position', $edit_id, $meta );
                             ?>
-                            <div class="naxoorbu-field">
-                                <label class="naxoorbu-label"><?php esc_html_e( 'Skin / Layout', 'naxolabs-order-bump' ); ?></label>
-                                <select name="naxoorbu_settings[skin]" class="naxoorbu-select">
-                                    <option value="skin1" <?php selected( $meta['skin'], 'skin1' ); ?>><?php esc_html_e( 'Skin 1', 'naxolabs-order-bump' ); ?></option>
-                                    <option value="skin2" <?php selected( $meta['skin'], 'skin2' ); ?>><?php esc_html_e( 'Skin 2', 'naxolabs-order-bump' ); ?></option>
+                            <div class="naxoorbu-field naxoorbu-field-wide">
+                                <label class="naxoorbu-label" for="naxoorbu-skin-select"><?php esc_html_e( 'Skin / Layout', 'naxolabs-order-bump' ); ?></label>
+                                <?php // skin-gallery.js shows these options as pictures. The dropdown itself stays: it holds the value, and extensions add options to it. ?>
+                                <select name="naxoorbu_settings[skin]" id="naxoorbu-skin-select" class="naxoorbu-select">
+                                    <?php $naxoorbu_skins = Naxoorbu_Skins::allowed(); ?>
+                                    <?php foreach ( $naxoorbu_skins as $naxoorbu_slug ) : ?>
+                                        <option value="<?php echo esc_attr( $naxoorbu_slug ); ?>" <?php selected( $meta['skin'], $naxoorbu_slug ); ?>><?php echo esc_html( Naxoorbu_Skins::label( $naxoorbu_slug ) ); ?></option>
+                                    <?php endforeach; ?>
+                                    <?php if ( ! in_array( $meta['skin'], $naxoorbu_skins, true ) ) : // Listed, so that saving keeps it. ?>
+                                        <option value="<?php echo esc_attr( $meta['skin'] ); ?>" selected><?php
+                                            /* translators: %s: skin name */
+                                            printf( esc_html__( '%s (not available now)', 'naxolabs-order-bump' ), esc_html( Naxoorbu_Skins::label( $meta['skin'] ) ) );
+                                        ?></option>
+                                    <?php endif; ?>
                                 </select>
+                                <p class="naxoorbu-help">
+                                    <?php esc_html_e( 'Changing the skin keeps your text and colours.', 'naxolabs-order-bump' ); ?>
+                                    <?php if ( ! Naxoorbu_Admin::pro_active() ) : ?>
+                                        <a href="<?php echo esc_url( Naxoorbu_Admin::PRO_URL ); ?>" target="_blank" rel="noopener noreferrer" class="naxoorbu-more-skins"><?php esc_html_e( 'More skins in Pro', 'naxolabs-order-bump' ); ?></a>
+                                    <?php endif; ?>
+                                </p>
+                                <?php
+                                /**
+                                 * Fires below the skin gallery.
+                                 *
+                                 * @since 1.3.0
+                                 * @param int   $edit_id Bump ID (0 for a new bump).
+                                 * @param array $meta    Bump settings.
+                                 */
+                                do_action( 'naxoorbu_admin_after_skins', $edit_id, $meta );
+                                ?>
                             </div>
                             <div class="naxoorbu-field">
-                                <label class="naxoorbu-label"><?php esc_html_e( 'Header Color', 'naxolabs-order-bump' ); ?></label>
-                                <!-- Skin 1 colors -->
-                                <div id="naxoorbu-colors-skin1" style="<?php echo ( $meta['skin'] ?? 'skin1' ) === 'skin2' ? 'display:none' : 'display:flex'; ?>;align-items:center;gap:16px;flex-wrap:nowrap;">
-                                    <div style="display:flex;align-items:center;gap:8px;">
-                                        <span style="font-size:13px;color:#374151;"><?php esc_html_e( 'Background', 'naxolabs-order-bump' ); ?></span>
-                                        <input type="color" name="naxoorbu_settings[skin1_bg_color]" id="naxoorbu-skin1-bg" value="<?php echo esc_attr( $meta['skin1_bg_color'] ?? '#FFFDE7' ); ?>">
+                                <label class="naxoorbu-label"><?php esc_html_e( 'Skin Colors', 'naxolabs-order-bump' ); ?></label>
+                                <?php
+                                // The colors of each skin; admin.js shows those of the chosen one.
+                                $naxoorbu_style_skin = Naxoorbu_Frontend::get_skin_style( $meta )['skin'];
+                                foreach ( Naxoorbu_Skins::registry() as $naxoorbu_slug => $naxoorbu_skin ) :
+                                    if ( empty( $naxoorbu_skin['colors'] ) ) continue;
+                                    ?>
+                                    <div id="naxoorbu-colors-<?php echo esc_attr( $naxoorbu_slug ); ?>" style="display:<?php echo $naxoorbu_slug === $naxoorbu_style_skin ? 'flex' : 'none'; ?>;align-items:center;gap:16px;flex-wrap:wrap;">
+                                        <?php foreach ( $naxoorbu_skin['colors'] as $naxoorbu_part => $naxoorbu_color ) : ?>
+                                            <label style="display:flex;align-items:center;gap:8px;">
+                                                <span style="font-size:13px;color:#374151;"><?php echo esc_html( $naxoorbu_color['label'] ); ?></span>
+                                                <input type="color" name="naxoorbu_settings[<?php echo esc_attr( "{$naxoorbu_slug}_{$naxoorbu_part}_color" ); ?>]" id="<?php echo esc_attr( "naxoorbu-{$naxoorbu_slug}-{$naxoorbu_part}" ); ?>" value="<?php echo esc_attr( $meta[ "{$naxoorbu_slug}_{$naxoorbu_part}_color" ] ?? $naxoorbu_color['default'] ); ?>">
+                                            </label>
+                                        <?php endforeach; ?>
                                     </div>
-                                    <div style="display:flex;align-items:center;gap:8px;">
-                                        <span style="font-size:13px;color:#374151;"><?php esc_html_e( 'Text', 'naxolabs-order-bump' ); ?></span>
-                                        <input type="color" name="naxoorbu_settings[skin1_text_color]" id="naxoorbu-skin1-text" value="<?php echo esc_attr( $meta['skin1_text_color'] ?? '#155724' ); ?>">
-                                    </div>
-                                </div>
-                                <!-- Skin 2 colors -->
-                                <div id="naxoorbu-colors-skin2" style="<?php echo ( $meta['skin'] ?? 'skin1' ) === 'skin1' ? 'display:none' : 'display:flex'; ?>;align-items:center;gap:16px;flex-wrap:nowrap;">
-                                    <div style="display:flex;align-items:center;gap:8px;">
-                                        <span style="font-size:13px;color:#374151;"><?php esc_html_e( 'Background', 'naxolabs-order-bump' ); ?></span>
-                                        <input type="color" name="naxoorbu_settings[skin2_bg_color]" id="naxoorbu-skin2-bg" value="<?php echo esc_attr( $meta['skin2_bg_color'] ?? '#e8f7f9' ); ?>">
-                                    </div>
-                                    <div style="display:flex;align-items:center;gap:8px;">
-                                        <span style="font-size:13px;color:#374151;"><?php esc_html_e( 'Text', 'naxolabs-order-bump' ); ?></span>
-                                        <input type="color" name="naxoorbu_settings[skin2_text_color]" id="naxoorbu-skin2-text" value="<?php echo esc_attr( $meta['skin2_text_color'] ?? '#155724' ); ?>">
-                                    </div>
-                                </div>
+                                <?php endforeach; ?>
                                 <?php do_action( 'naxoorbu_admin_after_color_pickers', $edit_id, $meta ); ?>
                             </div>
                             <div class="naxoorbu-field">
@@ -402,6 +453,14 @@ $can_edit = ! $edit_id || Naxoorbu_Admin::can_edit_bump( $edit_id );
                                 $naxoorbu_preview_name     = ! empty( $saved_products[0]['name'] ) ? $saved_products[0]['name'] : __( 'Product name', 'naxolabs-order-bump' );
                                 $naxoorbu_preview_headline = str_replace( '{{product_name}}', esc_html( $naxoorbu_preview_name ), wp_kses_post( $meta['headline'] ) );
                                 ?>
+                                <?php // Newer skins: the real bump, refreshed by admin.js through naxoorbu_preview_bump. ?>
+                                <div id="naxoorbu-preview-parts" aria-live="off"<?php echo 'parts' === Naxoorbu_Skins::layout( $naxoorbu_style_skin ) ? '' : ' hidden'; ?>>
+                                    <?php
+                                    if ( 'parts' === Naxoorbu_Skins::layout( $naxoorbu_style_skin ) ) {
+                                        echo Naxoorbu_Frontend::preview_bump( $edit_id, $meta ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in render_parts_bump().
+                                    }
+                                    ?>
+                                </div>
                                 <div class="naxoorbu-preview-bump naxoorbu-preview-<?php echo esc_attr( $cur_skin ); ?>" id="naxoorbu-preview-bump" data-skin="<?php echo esc_attr( $cur_skin ); ?>" style="position:relative;overflow:visible;--naxoorbu-header-color:<?php echo esc_attr( $prev_bg ); ?>;--naxoorbu-header-text:<?php echo esc_attr( $prev_text ); ?>;--naxoorbu-highlight:<?php echo esc_attr( $meta['highlight_color'] ?? '#E15334' ); ?>;">
                                     <!-- Preview Badge -->
                                     <div id="naxoorbu-preview-badge" class="naxoorbu-preview-badge" style="<?php echo ! empty( $meta['show_badge'] ) ? '' : 'display:none;'; ?>position:absolute;top:-8px;left:12px;background:#E15334;color:#fff;font-size:10px;font-weight:700;padding:3px 10px;border-radius:4px;z-index:2;text-transform:uppercase;letter-spacing:0.5px;">
@@ -530,6 +589,16 @@ $can_edit = ! $edit_id || Naxoorbu_Admin::can_edit_bump( $edit_id );
                     </div>
                 </div>
             </div>
+            <?php
+            /**
+             * Fires at the end of the Products tab, for more cards.
+             *
+             * @since 1.3.0
+             * @param int   $bump_id Bump ID (0 for a new bump).
+             * @param array $meta    Bump settings.
+             */
+            do_action( 'naxoorbu_admin_after_products', $edit_id, $meta );
+            ?>
         </div>
 
         <!-- ═══ TAB: RULES ═══ -->
