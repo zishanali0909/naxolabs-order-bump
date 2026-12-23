@@ -64,6 +64,10 @@ function _install_woocommerce() {
 
     // Run the WooCommerce installer (creates all DB tables).
     if ( class_exists( 'WC_Install' ) ) {
+        // Orders in WooCommerce's own tables (HPOS), as in new stores, instead of posts.
+        if ( getenv( 'NAXO_HPOS' ) && class_exists( 'Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer' ) ) {
+            wc_get_container()->get( 'Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer' )->create_database_tables();
+        }
         WC_Install::install();
         echo "WC_Install::install() done.\n";
     }
@@ -153,6 +157,11 @@ function _install_woocommerce() {
 tests_add_filter( 'setup_theme', '_install_woocommerce' );
 
 // Start up the WP testing environment.
+if ( getenv( 'NAXO_HPOS' ) ) {
+    tests_add_filter( 'pre_option_woocommerce_custom_orders_table_enabled', function () {
+        return 'yes';
+    } );
+}
 require $_tests_dir . '/includes/bootstrap.php';
 
 // Ensure WC session is started for cart operations.

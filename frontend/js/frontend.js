@@ -179,6 +179,10 @@ jQuery(function ($) {
             $(document.body).trigger('wc_update_cart');
         } else if (mode === 'fragments') {
             $(document.body).trigger('wc_fragment_refresh');
+            // The block cart or checkout can be on the same page as the mini-cart.
+            if (window.wp && wp.data && wp.data.select && wp.data.select('wc/store/cart')) {
+                wp.data.dispatch('wc/store/cart').invalidateResolutionForStore();
+            }
         }
         $(document.body).trigger('naxoorbu_bump_updated', [adding, $wrap]);
         if (!toggled) return; // Only its options or quantity changed.

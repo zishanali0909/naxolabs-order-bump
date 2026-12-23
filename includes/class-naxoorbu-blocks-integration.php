@@ -89,114 +89,11 @@ class Naxoorbu_Blocks_Integration implements IntegrationInterface {
 
         self::prime_product_caches( $published );
 
-        $bumps = [];
-        foreach ( $published as $published_bump ) {
-            $bump_id = (int) $published_bump['id'];
-            $meta    = $published_bump['meta'];
-            $offers  = Naxoorbu_Visibility::get_bump_products( $bump_id, $meta );
-            if ( ! $offers ) continue;
-
-            // Build products with calculated prices
-            $products = [];
-            foreach ( $offers as $pm ) {
-                $product = wc_get_product( $pm['id'] ?? 0 );
-                if ( ! $product || ! $product->is_in_stock() ) continue;
-                $pm = Naxoorbu_Frontend::product_settings( $pm, $bump_id );
-
-                $price         = floatval( $product->get_price() );
-                $regular       = floatval( $product->get_regular_price() );
-                $discount      = floatval( $pm['discount'] ?? 0 );
-                $discount_type = $pm['discount_type'] ?? 'percentage';
-                $final         = Naxoorbu_Frontend::bump_price( $product, $pm );
-
-                $img_url = '';
-                $img_type = $meta['image_type'] ?? 'product';
-                if ( ! empty( $meta['show_product_image'] ) ) {
-                    if ( $img_type === 'custom' && ! empty( $meta['image_custom_url'] ) ) {
-                        $img_url = $meta['image_custom_url'];
-                    } else {
-                        $img_url = wp_get_attachment_image_url( $product->get_image_id(), 'woocommerce_thumbnail' ) ?: '';
-                    }
-                }
-
-                $products[] = [
-                    'id'               => $product->get_id(),
-                    'name'             => $product->get_name(),
-                    'price'            => $price,
-                    'regular_price'    => $regular,
-                    'final_price'      => round( $final, 2 ),
-                    'price_html'       => html_entity_decode( wp_strip_all_tags( wc_price( $price ) ), ENT_QUOTES, 'UTF-8' ),
-                    'regular_html'     => html_entity_decode( wp_strip_all_tags( wc_price( $regular ) ), ENT_QUOTES, 'UTF-8' ),
-                    'final_price_html' => html_entity_decode( wp_strip_all_tags( Naxoorbu_Frontend::price_html( $product, $final ) ), ENT_QUOTES, 'UTF-8' ),
-                    'discount'         => $discount,
-                    'discount_type'    => $discount_type,
-                    'qty'              => intval( $pm['qty'] ?? 1 ),
-                    'description'      => wp_kses_post( $pm['description'] ?? '' ),
-                    'image'            => $img_url,
-                ];
-            }
-
-            if ( empty( $products ) ) continue;
-
-            // Same skin resolution as the classic checkout.
-            $skin_style = Naxoorbu_Frontend::get_skin_style( $meta );
-
-            $bump_data = [
-                'id'                  => $bump_id,
-                'title'               => get_post_field( 'post_title', $bump_id ),
-                'headline'            => wp_kses_post( $meta['headline'] ?? '' ),
-                'skin'                => $skin_style['skin'],
-                'layout'              => $skin_style['layout'],
-                'bg_color'            => $skin_style['bg_color'],
-                'text_color'          => $skin_style['text_color'],
-                'highlight_color'     => Naxoorbu_Frontend::highlight_color( $meta ),
-                'show_badge'          => ! empty( $meta['show_badge'] ),
-                'badge_text'          => $meta['badge_text'] ?? '',
-                'show_original_price' => ! empty( $meta['show_original_price'] ),
-                'show_product_image'  => ! empty( $meta['show_product_image'] ),
-                'image_position'      => $meta['image_position'] ?? 'left',
-                'position'            => Naxoorbu_Frontend::get_position( $meta ),
-                'placements'          => Naxoorbu_Frontend::get_placements( $published_bump ),
-                'image_width'         => intval( $meta['image_width'] ?? 96 ),
-                'trigger_type'        => $meta['trigger_type'] ?? 'all',
-                'trigger_products'    => array_map( 'intval', (array) ( $meta['trigger_products'] ?? [] ) ),
-                'trigger_categories'  => array_map( 'intval', (array) ( $meta['trigger_categories'] ?? [] ) ),
-                'minimum_order_amount'=> floatval( $meta['minimum_order_amount'] ?? 0 ),
-                'products'            => $products,
-            ];
-            if ( 'parts' === $skin_style['layout'] ) {
-                $bump_data['parts'] = Naxoorbu_Skins::parts( $bump_id, $meta );
-                if ( ! $bump_data['show_badge'] && '' !== $bump_data['parts']['labels']['badge'] ) {
-                    $bump_data['show_badge'] = true;
-                    $bump_data['badge_text'] = $bump_data['parts']['labels']['badge'];
-                }
-                foreach ( $bump_data['products'] as &$product_data ) {
-                    $product_data['description'] = trim( wpautop( $product_data['description'] ) ); // Paragraphs, as on the classic checkout.
-                }
-                unset( $product_data );
-            }
-
-            /**
-             * Filter a single bump's data before it is passed to the block checkout.
-             *
-             * Products may carry per-product overrides (headline, badge_text, show_badge)
-             * which blocks-checkout.js prefers over the bump-level values.
-             *
-             * @since 1.1.0
-             * @param array $bump_data Bump data for blocks-checkout.js.
-             * @param int   $bump_id   Bump post ID.
-             * @param array $meta      Bump settings (_naxoorbu_settings).
-             */
-            $bump_data = apply_filters( 'naxoorbu_blocks_bump_data', $bump_data, $bump_id, $meta );
-            if ( ! empty( $published_bump['test'] ) ) {
-                $bump_data['test'] = true;
-            }
-            $bumps[] = self::fill_tags( $bump_data );
-        }
+        $bumps = array_values( array_filter( array_map( [ __CLASS__, 'bump_data' ], $published ) ) );
 
         return [
             'bumps'             => $bumps,
-            'ajaxUrl'           => admin_url( 'admin-ajax.php' ),
+            'ajaxUrl'           => Naxoorbu_Languages::ajax_url( admin_url( 'admin-ajax.php' ) ),
             'nonce'             => wp_create_nonce( 'naxoorbu_frontend_nonce' ),
             'storeApiNamespace' => Naxoorbu_Cart::STORE_API_NAMESPACE,
             'placement'         => self::get_placement(),
@@ -208,6 +105,137 @@ class Naxoorbu_Blocks_Integration implements IntegrationInterface {
                 'testMode'      => Naxoorbu_Frontend::test_label(),
             ],
         ];
+    }
+
+    /**
+     * What blocks-checkout.js needs to know about one bump.
+     *
+     * @since 1.3.0
+     * @param array $published_bump Entry of Naxoorbu_Visibility::get_published_bumps().
+     * @return array|null Null when it has nothing to offer.
+     */
+    private static function bump_data( $published_bump ) {
+        $bump_id = (int) $published_bump['id'];
+        $meta    = $published_bump['meta'];
+        $offers  = Naxoorbu_Visibility::get_bump_products( $bump_id, $meta );
+        if ( ! $offers ) return null;
+
+        // Build products with calculated prices
+        $products = [];
+        foreach ( $offers as $pm ) {
+            $product = wc_get_product( $pm['id'] ?? 0 );
+            if ( ! $product || ! $product->is_in_stock() ) continue;
+            $pm = Naxoorbu_Frontend::product_settings( $pm, $bump_id );
+
+            $price         = floatval( $product->get_price() );
+            $regular       = floatval( $product->get_regular_price() );
+            $discount      = floatval( $pm['discount'] ?? 0 );
+            $discount_type = $pm['discount_type'] ?? 'percentage';
+            $final         = Naxoorbu_Frontend::bump_price( $product, $pm );
+
+            $img_url = '';
+            $img_type = $meta['image_type'] ?? 'product';
+            if ( ! empty( $meta['show_product_image'] ) ) {
+                if ( $img_type === 'custom' && ! empty( $meta['image_custom_url'] ) ) {
+                    $img_url = $meta['image_custom_url'];
+                } else {
+                    $img_url = wp_get_attachment_image_url( $product->get_image_id(), 'woocommerce_thumbnail' ) ?: '';
+                }
+            }
+
+            $products[] = [
+                'id'               => $product->get_id(),
+                'name'             => $product->get_name(),
+                'price'            => $price,
+                'regular_price'    => $regular,
+                'final_price'      => round( $final, 2 ),
+                'price_html'       => html_entity_decode( wp_strip_all_tags( wc_price( $price ) ), ENT_QUOTES, 'UTF-8' ),
+                'regular_html'     => html_entity_decode( wp_strip_all_tags( wc_price( $regular ) ), ENT_QUOTES, 'UTF-8' ),
+                'final_price_html' => html_entity_decode( wp_strip_all_tags( Naxoorbu_Frontend::price_html( $product, $final ) ), ENT_QUOTES, 'UTF-8' ),
+                'discount'         => $discount,
+                'discount_type'    => $discount_type,
+                'qty'              => intval( $pm['qty'] ?? 1 ),
+                'description'      => wp_kses_post( $pm['description'] ?? '' ),
+                'image'            => $img_url,
+            ];
+        }
+
+        if ( empty( $products ) ) return null;
+
+        $shown = Naxoorbu_Languages::translate_bump( $bump_id, $meta );
+
+        // Same skin resolution as the classic checkout.
+        $skin_style = Naxoorbu_Frontend::get_skin_style( $meta );
+
+        $bump_data = [
+            'id'                  => $bump_id,
+            'title'               => get_post_field( 'post_title', $bump_id ),
+            'headline'            => wp_kses_post( $shown['headline'] ?? '' ),
+            'skin'                => $skin_style['skin'],
+            'layout'              => $skin_style['layout'],
+            'bg_color'            => $skin_style['bg_color'],
+            'text_color'          => $skin_style['text_color'],
+            'highlight_color'     => Naxoorbu_Frontend::highlight_color( $meta ),
+            'show_badge'          => ! empty( $meta['show_badge'] ),
+            'badge_text'          => $shown['badge_text'] ?? '',
+            'show_original_price' => ! empty( $meta['show_original_price'] ),
+            'show_product_image'  => ! empty( $meta['show_product_image'] ),
+            'image_position'      => $meta['image_position'] ?? 'left',
+            'position'            => Naxoorbu_Frontend::get_position( $meta ),
+            'placements'          => Naxoorbu_Frontend::get_placements( $published_bump ),
+            'image_width'         => intval( $meta['image_width'] ?? 96 ),
+            'trigger_type'        => $meta['trigger_type'] ?? 'all',
+            'trigger_products'    => array_map( 'intval', (array) ( $meta['trigger_products'] ?? [] ) ),
+            'trigger_categories'  => array_map( 'intval', (array) ( $meta['trigger_categories'] ?? [] ) ),
+            'minimum_order_amount'=> floatval( $meta['minimum_order_amount'] ?? 0 ),
+            'products'            => $products,
+        ];
+        if ( 'parts' === $skin_style['layout'] ) {
+            $bump_data['parts'] = Naxoorbu_Skins::parts( $bump_id, $meta );
+            if ( ! $bump_data['show_badge'] && '' !== $bump_data['parts']['labels']['badge'] ) {
+                $bump_data['show_badge'] = true;
+                $bump_data['badge_text'] = $bump_data['parts']['labels']['badge'];
+            }
+            foreach ( $bump_data['products'] as &$product_data ) {
+                $product_data['description'] = trim( wpautop( $product_data['description'] ) ); // Paragraphs, as on the classic checkout.
+            }
+            unset( $product_data );
+        }
+
+        /**
+         * Filter a single bump's data before it is passed to the block checkout.
+         *
+         * Products may carry per-product overrides (headline, badge_text, show_badge)
+         * which blocks-checkout.js prefers over the bump-level values.
+         *
+         * @since 1.1.0
+         * @param array $bump_data Bump data for blocks-checkout.js.
+         * @param int   $bump_id   Bump post ID.
+         * @param array $meta      Bump settings (_naxoorbu_settings).
+         */
+        $bump_data = apply_filters( 'naxoorbu_blocks_bump_data', $bump_data, $bump_id, $meta );
+        if ( ! empty( $published_bump['test'] ) ) {
+            $bump_data['test'] = true;
+        }
+        return self::fill_tags( $bump_data );
+    }
+
+    /**
+     * The products of a bump as the current cart makes them, for a bump that depends on it.
+     *
+     * @since 1.3.0
+     * @param array $published_bump Entry of Naxoorbu_Visibility::get_published_bumps().
+     * @return array Product ID (in every language of the store) => values.
+     */
+    public static function live_products( $published_bump ) {
+        $data = self::bump_data( $published_bump );
+        $out  = [];
+        foreach ( $data ? $data['products'] : [] as $product ) {
+            foreach ( Naxoorbu_Languages::all_ids( $product['id'] ) as $id ) {
+                $out[ $id ] = [ 'id' => $id ] + $product;
+            }
+        }
+        return $out;
     }
 
     /**
@@ -227,9 +255,12 @@ class Naxoorbu_Blocks_Integration implements IntegrationInterface {
             $badge       = ! empty( $product['badge_text'] ) ? $product['badge_text'] : ( $bump_data['badge_text'] ?? '' );
             $description = $product['description'] ?? '';
             $tags        = Naxoorbu_Frontend::price_texts( $product['final_price_html'], $product['regular_price'], $product['final_price'] );
+            $object      = wc_get_product( $product['id'] );
+            $amount      = $object ? Naxoorbu_Frontend::bump_price( $object, $product ) : 0.0;
+            $tags        = $object ? Naxoorbu_Frontend::bump_tags( $tags, $object, $amount, $bump_data['id'] ) : $tags;
 
             if ( $has_tags( $headline ) ) {
-                $product['headline'] = Naxoorbu_Frontend::merge_tags( $headline, $product['name'], $tags );
+                $product['headline'] = Naxoorbu_Frontend::merge_headline( $headline, $product['name'], $tags );
             }
             if ( false !== strpos( (string) $badge, '{{' ) ) {
                 $product['badge_text'] = Naxoorbu_Frontend::merge_badge( $badge, $product['name'], $tags );
@@ -237,6 +268,11 @@ class Naxoorbu_Blocks_Integration implements IntegrationInterface {
             }
             if ( false !== strpos( (string) $description, '{{' ) ) {
                 $product['description'] = Naxoorbu_Frontend::merge_tags( $description, $product['name'], $tags );
+            }
+            if ( $object && has_filter( 'naxoorbu_shown_offer' ) ) {
+                $shown                       = Naxoorbu_Frontend::shown_offer( $object, $amount, $bump_data['id'], $product['final_price_html'] );
+                $product['final_price_html'] = html_entity_decode( wp_strip_all_tags( $shown['html'] ), ENT_QUOTES, 'UTF-8' );
+                $product['hide_regular']     = empty( $shown['regular'] );
             }
             $bump_data['products'][ $i ] = $product;
         }

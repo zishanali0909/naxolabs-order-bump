@@ -21,3 +21,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // Clean up transients (temporary cache only)
 delete_transient( 'naxoorbu_published_bumps' );
+
+// Note of when the texts were registered with a language plugin
+delete_option( 'naxoorbu_languages' );

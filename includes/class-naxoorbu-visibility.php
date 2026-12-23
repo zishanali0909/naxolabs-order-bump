@@ -118,7 +118,8 @@ class Naxoorbu_Visibility {
          * @param int     $bump_id  Bump ID.
          * @param mixed   $meta     Bump settings.
          */
-        return array_filter( (array) apply_filters( 'naxoorbu_bump_products', $products, (int) $bump_id, $meta ), 'is_array' );
+        $products = array_filter( (array) apply_filters( 'naxoorbu_bump_products', $products, (int) $bump_id, $meta ), 'is_array' );
+        return Naxoorbu_Languages::translate_products( $products );
     }
 
     /**
@@ -146,14 +147,14 @@ class Naxoorbu_Visibility {
     public static function get_offered_product_ids( $bump_data ) {
         $bump_id    = (int) $bump_data['id'];
         $owned_pids = self::get_cart_product_ids();
-        $replaced   = Naxoorbu_Cart::replaced_by( $bump_data['meta'] ?? [] ); // Leave the cart if a "Replace" bump is ticked.
+        $replaced   = Naxoorbu_Cart::replaced_by( $bump_data['meta'] ?? [], $bump_id ); // Leave the cart if a "Replace" bump is ticked.
 
         $ids = [];
         foreach ( self::get_bump_products( $bump_id, $bump_data['meta'] ?? [] ) as $bp ) {
             $pid = intval( $bp['id'] ?? 0 );
             if ( ! $pid ) continue;
             $in_cart = self::has_bump_item_in_cart( $bump_id, $pid );
-            if ( in_array( $pid, $owned_pids, true ) && ! $in_cart ) continue;
+            if ( ! $in_cart && in_array( Naxoorbu_Languages::original_id( $pid ), $owned_pids, true ) ) continue;
             // A product that needs the shopper to choose options (e.g. a variable product saved
             // before 1.2.0) cannot be added with one click, and one that WooCommerce Subscriptions
             // would not allow in this cart would empty it, so neither is offered.
@@ -218,12 +219,13 @@ class Naxoorbu_Visibility {
         $cart_pids  = self::get_cart_product_ids();
         $cart_total = self::get_cart_subtotal();
         if ( $type === 'specific_product' ) {
-            return ! empty( array_intersect( $cart_pids, (array) ( $meta['trigger_products'] ?? [] ) ) );
+            return ! empty( array_intersect( $cart_pids, Naxoorbu_Languages::original_ids( $meta['trigger_products'] ?? [] ) ) );
         }
         if ( $type === 'category' ) {
+            $categories = Naxoorbu_Languages::original_ids( $meta['trigger_categories'] ?? [], 'product_cat' );
             foreach ( $cart_pids as $pid ) {
                 $terms = wp_get_post_terms( $pid, 'product_cat', [ 'fields' => 'ids' ] );
-                if ( ! empty( array_intersect( $terms, (array) ( $meta['trigger_categories'] ?? [] ) ) ) ) return true;
+                if ( ! is_wp_error( $terms ) && array_intersect( Naxoorbu_Languages::original_ids( $terms, 'product_cat' ), $categories ) ) return true;
             }
             return false;
         }
@@ -235,7 +237,8 @@ class Naxoorbu_Visibility {
     }
 
     /**
-     * Product IDs in the cart, excluding items added from bumps.
+     * Product IDs in the cart, excluding items added from bumps. In a store with several languages
+     * the original of each product is listed too, so look for original IDs (see Naxoorbu_Languages).
      *
      * @return int[]
      */
@@ -251,12 +254,15 @@ class Naxoorbu_Visibility {
                     $ids[] = (int) $replaced['variation_id'];
                 }
             }
-            if ( ! empty( $item['naxoorbu_bump_id'] ) ) continue;
+            if ( Naxoorbu_Cart::is_extra( $item ) ) continue;
             $ids[] = (int) $item['product_id'];
             // A variation counts as itself too: rules and bumps can list a single variation.
             if ( ! empty( $item['variation_id'] ) ) {
                 $ids[] = (int) $item['variation_id'];
             }
+        }
+        if ( Naxoorbu_Languages::is_active() ) {
+            $ids = array_merge( $ids, Naxoorbu_Languages::original_ids( $ids ) );
         }
         return array_values( array_unique( $ids ) );
     }
@@ -295,7 +301,7 @@ class Naxoorbu_Visibility {
 
         foreach ( WC()->cart->get_cart() as $item ) {
             if ( (int) ( $item['naxoorbu_bump_id'] ?? 0 ) !== (int) $bump_id ) continue;
-            if ( ! $pid || Naxoorbu_Cart::item_offer_id( $item ) === (int) $pid ) return true;
+            if ( ! $pid || Naxoorbu_Languages::is_same( Naxoorbu_Cart::item_offer_id( $item ), $pid ) ) return true;
         }
         return false;
     }

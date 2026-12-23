@@ -54,6 +54,7 @@ define( 'NAXOORBU_MAX_BUMPS', 2 );
 define( 'NAXOORBU_MAX_PRODUCTS_PER_BUMP', 2 );
 
 require_once NAXOORBU_PATH . 'includes/class-naxoorbu-post-type.php';
+require_once NAXOORBU_PATH . 'includes/class-naxoorbu-languages.php';
 require_once NAXOORBU_PATH . 'includes/class-naxoorbu-admin.php';
 require_once NAXOORBU_PATH . 'includes/class-naxoorbu-skins.php';
 require_once NAXOORBU_PATH . 'includes/class-naxoorbu-offer-templates.php';
@@ -85,6 +86,7 @@ function naxoorbu_init() {
     new Naxoorbu_Ajax();
     new Naxoorbu_Discount();
     Naxoorbu_Cart::init();
+    Naxoorbu_Languages::init();
 }
 add_action( 'plugins_loaded', 'naxoorbu_init' );
 

@@ -197,7 +197,7 @@
             ),
             el('div', { className: 'naxoorbu-part-price', id: inputId + '-price' },
                 el('div', { className: 'naxoorbu-bump-prices' },
-                    (bump.show_original_price && product.regular_price > product.final_price)
+                    (bump.show_original_price && !product.hide_regular && product.regular_price > product.final_price)
                         ? el('del', { className: 'naxoorbu-price-orig' }, product.regular_html)
                         : null,
                     el('span', { className: 'naxoorbu-price-final' }, product.final_price_html)
@@ -250,7 +250,10 @@
             var data = select(CART_STORE).getCartData();
             return (data && data.items && data.items.filter(function (item) {
                 var ext = item.extensions ? item.extensions[storeApiNamespace] : null;
-                return !!ext && ext.bump_id === bump.id && (ext.offer_id || item.id) === product.id;
+                if (!ext || ext.bump_id !== bump.id) return false;
+                // In a store with several languages: the product in each of them.
+                if (ext.offer_ids) return ext.offer_ids.indexOf(product.id) !== -1;
+                return (ext.offer_id || item.id) === product.id;
             })[0]) || null;
         }, [product.id, bump.id]);
         var inCart = !!cartItem;
@@ -348,7 +351,7 @@
 
         // Price display
         var priceEl = el('div', { className: 'naxoorbu-bump-prices', style: { marginLeft: 'auto', whiteSpace: 'nowrap' } },
-            (showOrig && product.regular_price > product.final_price)
+            (showOrig && !product.hide_regular && product.regular_price > product.final_price)
                 ? el('del', { className: 'naxoorbu-price-orig', style: { marginRight: '4px', opacity: 0.6 } }, product.regular_html)
                 : null,
             el('span', { className: 'naxoorbu-price-final', style: { fontWeight: 700 } }, product.final_price_html)
@@ -514,10 +517,12 @@
 
         // bump ID => offered product IDs (null = no Store API data).
         var visible = null;
+        var live = {}; // bump ID => product ID => values that changed with the cart.
         if (visibleKey !== null) {
             visible = {};
             JSON.parse(visibleKey).forEach(function (entry) {
                 visible[entry.bump_id] = entry.product_ids || [];
+                live[entry.bump_id] = entry.live || {};
             });
         }
 
@@ -536,7 +541,7 @@
                     el(SingleProductBump, {
                         key: bump.id + '-' + idx,
                         bump: bump,
-                        product: product,
+                        product: live[bump.id] && live[bump.id][product.id] ? Object.assign({}, product, live[bump.id][product.id]) : product,
                         placement: placement
                     })
                 );

@@ -35,6 +35,7 @@ Increase your average order value effortlessly by offering relevant products rig
 * **Overlap Detection** - Smart warnings if bump product matches trigger product
 * **Fully Responsive** - Works perfectly on mobile, tablet, and desktop
 * **Block and Classic Checkout** - Compatible with both WooCommerce checkout types
+* **Several Languages** - With WPML or Polylang, translate the texts of your bumps where you translate everything else; shoppers are offered the product in their language
 * **HPOS Compatible** - Works with WooCommerce High-Performance Order Storage
 * **Lightweight** - Styles and scripts load only on the checkout page; no external requests
 * **Developer Friendly** - Extendable via filters and action hooks
@@ -123,6 +124,10 @@ Write `{{price}}`, `{{regular_price}}`, `{{savings}}` or `{{savings_percent}}` i
 
 Yes! Naxolabs Order Bump is compatible with both the classic shortcode checkout and the newer WooCommerce Block-based checkout.
 
+= Can I use it in several languages? =
+
+Yes, with WPML or Polylang. Write headline, badge and description in your store's main language and translate them in WPML > String Translation or Languages > Translations, in the group "Naxolabs Order Bump". A bump offers the translated product when there is one, and display rules match products and categories in every language. We tested it with Polylang; for WPML the plugin uses the functions WPML documents for other plugins.
+
 = Is it compatible with HPOS (High-Performance Order Storage)? =
 
 Yes, the plugin fully declares HPOS compatibility and works seamlessly with WooCommerce High-Performance Order Storage.
@@ -173,12 +178,14 @@ Yes. Commonly used hooks include:
 * New: `{{price}}`, `{{regular_price}}`, `{{savings}}` and `{{savings_percent}}` in the headline, badge and description show the prices the shopper sees
 * New: Two more checkout positions: after the customer details and before the order summary
 * New: Orders and revenue of each bump on the dashboard
+* New: Works with WPML and Polylang: translate headline, badge and description, and offer the product in the shopper's language
+* Fixed: Bumps now also show on a classic checkout page when the page set in WooCommerce is the block checkout, e.g. a second checkout page or one for another language
 * Fixed: On the classic checkout, bumps before the payment methods now appear and disappear when the address or the cart changes, without a reload
 * Fixed: Saving a bump while its Pro skin is not available no longer changes the skin and its colours
 * Fixed: When an offer has ended and is removed as the order is placed, the classic checkout now shows the new total right away
 * Fixed: Two messages of the block checkout could not be translated
 * Tested with WordPress 7.2, WooCommerce 11.4 and PHP 8.6. Your bumps, their look and their place on the checkout stay as they are
-* Developers: new filters `naxoorbu_skins`, `naxoorbu_offer_templates`, `naxoorbu_bump_products`, `naxoorbu_bump_product_settings`, `naxoorbu_bump_quantity` and `naxoorbu_can_offer_product`, action `naxoorbu_after_bump_content`, `naxoorbu.bumpExtras` and `naxoorbu.bumpGroup` for the block checkout (wp.hooks), and `Naxoorbu_Admin::save_bump()`
+* Developers: new filters `naxoorbu_skins`, `naxoorbu_offer_templates`, `naxoorbu_bump_products`, `naxoorbu_bump_product_settings`, `naxoorbu_bump_quantity` and `naxoorbu_can_offer_product`, action `naxoorbu_after_bump_content`, `naxoorbu.bumpExtras` and `naxoorbu.bumpGroup` for the block checkout (wp.hooks), and `Naxoorbu_Admin::save_bump()`, filter `naxoorbu_translatable_texts`, and `naxoorbu_items_to_replace`, `naxoorbu_bump_tags`, `naxoorbu_shown_offer` and `naxoorbu_bump_depends_on_cart` for offers whose price depends on the cart
 
 = 1.2.0 =
 * New: "Go Pro" on the Plugins screen and an "Upgrade to Pro" button on the plugin's screens link to the Pro version's page (hidden while Pro is active)

@@ -64,7 +64,7 @@ class Naxoorbu_Frontend {
         self::enqueue_parts_style( 'naxoorbu-frontend' );
         wp_enqueue_script( 'naxoorbu-frontend', NAXOORBU_URL . 'frontend/js/frontend.js', ['jquery'], filemtime( plugin_dir_path( dirname( __FILE__ ) ) . 'frontend/js/frontend.js' ), true );
         wp_localize_script( 'naxoorbu-frontend', 'naxoorbuFrontend', [
-            'ajaxUrl'         => admin_url('admin-ajax.php'),
+            'ajaxUrl'         => Naxoorbu_Languages::ajax_url( admin_url( 'admin-ajax.php' ) ),
             'nonce'           => wp_create_nonce('naxoorbu_frontend_nonce'),
             'i18n'            => [
                 'error'           => __( 'Something went wrong.', 'naxolabs-order-bump' ),
@@ -84,14 +84,13 @@ class Naxoorbu_Frontend {
     }
 
     /**
-     * Check if the current checkout page uses WooCommerce Block checkout.
+     * Check if the current checkout page uses WooCommerce Block checkout. A store can have more than the
+     * one page set in WooCommerce (another language, a page builder), so the opened page counts.
      */
     private function is_block_checkout() {
-        $checkout_page_id = wc_get_page_id( 'checkout' );
-        if ( ! $checkout_page_id ) return false;
-        $post = get_post( $checkout_page_id );
-        if ( ! $post ) return false;
-        return has_block( 'woocommerce/checkout', $post );
+        if ( wp_doing_ajax() ) return false; // Only the classic checkout updates and orders this way.
+        $post = get_post( did_action( 'wp' ) && is_page() ? get_queried_object_id() : wc_get_page_id( 'checkout' ) );
+        return $post && has_block( 'woocommerce/checkout', $post );
     }
 
     private function get_bumps( $position ) {
@@ -144,6 +143,9 @@ class Naxoorbu_Frontend {
         return false;
     }
 
+    /** Tags only an extension can fill in. A text with one that stays empty is not shown as it is. */
+    const EXTRA_TAGS = [ '{{difference}}', '{{old_product}}' ];
+
     /**
      * Texts for the price tags of a bump product, e.g. {{savings}}: the prices the shopper sees.
      * Without a saving, the savings tags are empty.
@@ -151,10 +153,34 @@ class Naxoorbu_Frontend {
      * @since 1.3.0
      * @param WC_Product $product Product.
      * @param float      $offer   Price in the bump, see bump_price().
+     * @param int        $bump_id Bump ID (0 = not known).
      * @return string[] Tag => plain text.
      */
-    public static function price_tags( $product, $offer ) {
-        return self::price_texts( self::price_html( $product, $offer ), floatval( $product->get_regular_price() ), $offer );
+    public static function price_tags( $product, $offer, $bump_id = 0 ) {
+        return self::bump_tags( self::price_texts( self::price_html( $product, $offer ), floatval( $product->get_regular_price() ), $offer ), $product, $offer, $bump_id );
+    }
+
+    /**
+     * Let extensions fill in more tags.
+     *
+     * @since 1.3.0
+     * @param string[]   $tags    Tag => plain text.
+     * @param WC_Product $product Product.
+     * @param float      $offer   Price in the bump.
+     * @param int        $bump_id Bump ID (0 = not known).
+     * @return string[]
+     */
+    public static function bump_tags( $tags, $product, $offer, $bump_id ) {
+        /**
+         * Filter the tags of the texts of a bump product, see EXTRA_TAGS.
+         *
+         * @since 1.3.0
+         * @param string[]   $tags    Tag => plain text.
+         * @param WC_Product $product Product.
+         * @param float      $offer   Price in the bump.
+         * @param int        $bump_id Bump ID (0 = not known).
+         */
+        return (array) apply_filters( 'naxoorbu_bump_tags', $tags, $product, $offer, (int) $bump_id );
     }
 
     /**
@@ -188,11 +214,28 @@ class Naxoorbu_Frontend {
      * @param string   $name Product name.
      * @param string[] $tags See price_tags().
      * @param bool     $html Whether $text is HTML (the values are then escaped).
-     * @return string
+     * @return string Empty when a tag of an extension can't be filled in.
      */
     public static function merge_tags( $text, $name, $tags, $html = true ) {
+        foreach ( self::EXTRA_TAGS as $tag ) {
+            if ( '' === (string) ( $tags[ $tag ] ?? '' ) && false !== strpos( (string) $text, $tag ) ) return '';
+        }
         $values = [ '{{product_name}}' => $html ? $name : html_entity_decode( $name, ENT_QUOTES, 'UTF-8' ) ] + $tags; // Names can hold "&amp;".
         return strtr( (string) $text, $html ? array_map( 'esc_html', $values ) : $values );
+    }
+
+    /**
+     * Headline with its tags filled in; the standard one when it can't be shown as written.
+     *
+     * @since 1.3.0
+     * @param string   $text Headline.
+     * @param string   $name Product name.
+     * @param string[] $tags See price_tags().
+     * @return string HTML.
+     */
+    public static function merge_headline( $text, $name, $tags ) {
+        $merged = self::merge_tags( $text, $name, $tags );
+        return '' === $merged && '' !== (string) $text ? self::merge_tags( __( 'Yes! Add {{product_name}} to my order', 'naxolabs-order-bump' ), $name, $tags ) : $merged;
     }
 
     /**
@@ -220,6 +263,7 @@ class Naxoorbu_Frontend {
      * @return array
      */
     public static function product_settings( $pm, $bump_id ) {
+        $pm = Naxoorbu_Languages::translate_offer( $bump_id, $pm );
         /**
          * Filter the settings of a bump product before its price is worked out for display
          * (e.g. another discount for a group of shoppers). The cart has its own filter,
@@ -469,6 +513,29 @@ class Naxoorbu_Frontend {
     }
 
     /**
+     * What stands where a bump shows its price. The amount the shopper pays does not change here.
+     *
+     * @since 1.3.0
+     * @param WC_Product $product Product.
+     * @param float      $amount  Price in the bump.
+     * @param int        $bump_id Bump ID.
+     * @param string     $html    Price as shown, when it is known already.
+     * @return array { html: string, regular: bool (whether the crossed-out price may show) }
+     */
+    public static function shown_offer( $product, $amount, $bump_id, $html = '' ) {
+        /**
+         * Filter what stands where a bump shows its price (e.g. only the extra price of an upgrade).
+         *
+         * @since 1.3.0
+         * @param array      $shown   { html, regular }.
+         * @param WC_Product $product Product.
+         * @param float      $amount  Price in the bump.
+         * @param int        $bump_id Bump ID.
+         */
+        return (array) apply_filters( 'naxoorbu_shown_offer', [ 'html' => '' !== $html ? $html : self::price_html( $product, $amount ), 'regular' => true ], $product, $amount, (int) $bump_id );
+    }
+
+    /**
      * One product of a bump of the "parts" layout as the store shows it, for the preview on the edit
      * screen: with a sample product while the bump has none. No cart, rules or tracking involved.
      *
@@ -519,6 +586,7 @@ class Naxoorbu_Frontend {
             . '<span class="naxoorbu-price-final">' . self::price_html( $product, $offer ) . '</span></div>';
 
         $tags  = self::price_tags( $product, $offer );
+        $tags += [ '{{difference}}' => $tags['{{price}}'], '{{old_product}}' => __( 'the product in the cart', 'naxolabs-order-bump' ) ]; // Samples: there is no cart here.
         $parts = Naxoorbu_Skins::parts( $bump_id, $meta );
 
         return [
@@ -536,7 +604,7 @@ class Naxoorbu_Frontend {
             'added'       => false,
             'badge'       => self::merge_badge( Naxoorbu_Skins::badge( $meta, 'parts' === self::get_skin_style( $meta )['layout'] ? $parts : null ), $product->get_name(), $tags ),
             'image'       => $image,
-            'headline'    => self::merge_tags( wp_kses_post( $meta['headline'] ?? '' ), $product->get_name(), $tags ),
+            'headline'    => self::merge_headline( wp_kses_post( $meta['headline'] ?? '' ), $product->get_name(), $tags ),
             'description' => wpautop( self::merge_tags( $pm['description'] ?? '', $product->get_name(), $tags ) ),
             'price_html'  => $price_html,
         ];
@@ -636,7 +704,8 @@ class Naxoorbu_Frontend {
          */
         do_action( 'naxoorbu_before_bump_render', $bump_id, $meta );
 
-        $headline        = $meta['headline']  ?? 'Yes! Add {{product_name}} to my order';
+        $shown           = Naxoorbu_Languages::translate_bump( $bump_id, $meta );
+        $headline        = $shown['headline']  ?? 'Yes! Add {{product_name}} to my order';
         $show_orig       = !empty( $meta['show_original_price'] );
         $skin_style         = self::get_skin_style( $meta );
         $skin               = $skin_style['skin'];
@@ -649,7 +718,7 @@ class Naxoorbu_Frontend {
         $img_custom_url  = $meta['image_custom_url'] ?? '';
 
         $parts           = 'parts' === $skin_style['layout'] ? Naxoorbu_Skins::parts( $bump_id, $meta ) : null;
-        $badge_template  = Naxoorbu_Skins::badge( $meta, $parts );
+        $badge_template  = Naxoorbu_Skins::badge( $shown, $parts );
         $show_badge      = '' !== $badge_template;
 
         $offered_ids = Naxoorbu_Visibility::get_offered_product_ids( [ 'id' => $bump_id, 'meta' => $meta ] );
@@ -677,11 +746,12 @@ class Naxoorbu_Frontend {
             $offer_price = self::bump_price( $product, $pm );
 
             $prod_name    = $product->get_name();
-            $tags         = self::price_tags( $product, $offer_price );
+            $tags         = self::price_tags( $product, $offer_price, $bump_id );
+            $shown_offer  = self::shown_offer( $product, $offer_price, $bump_id );
             $description  = self::merge_tags( mb_substr( $pm['description'] ?? '', 0, 2000 ), $prod_name, $tags );
             $badge_text   = self::merge_badge( $badge_template, $prod_name, $tags );
             $in_cart      = Naxoorbu_Visibility::has_bump_item_in_cart( $bump_id, $product->get_id() );
-            $headline_html = self::merge_tags( wp_kses_post( $headline ), $prod_name, $tags );
+            $headline_html = self::merge_headline( wp_kses_post( $headline ), $prod_name, $tags );
 
             // Build image HTML if enabled
             $img_html = '';
@@ -708,10 +778,10 @@ class Naxoorbu_Frontend {
             // Price HTML (wc_price already returns safe HTML)
             ob_start(); ?>
             <div class="naxoorbu-bump-prices">
-                <?php if ( $show_orig && $regular > $offer_price ): ?>
+                <?php if ( $show_orig && $regular > $offer_price && ! empty( $shown_offer['regular'] ) ): ?>
                     <del class="naxoorbu-price-orig"><?php echo wp_kses_post( wc_price( $regular ) ); ?></del>
                 <?php endif; ?>
-                <span class="naxoorbu-price-final"><?php echo wp_kses_post( self::price_html( $product, $offer_price ) ); ?></span>
+                <span class="naxoorbu-price-final"><?php echo wp_kses_post( $shown_offer['html'] ); ?></span>
             </div>
             <?php
             $price_html = ob_get_clean();

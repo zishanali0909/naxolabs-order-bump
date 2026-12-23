@@ -61,7 +61,7 @@ class Naxoorbu_Cart {
 
         $bump_meta    = $bump_id ? get_post_meta( $bump_id, '_naxoorbu_settings', true ) : [];
         $offers       = $bump_id ? Naxoorbu_Visibility::get_bump_products( $bump_id, $bump_meta ) : []; // Read before the cart changes.
-        $replace_keys = self::replaced_by( $bump_meta );
+        $replace_keys = self::replaced_by( $bump_meta, $bump_id );
 
         $product = wc_get_product( $pid );
         if ( ! $product || ! self::can_offer( $product, $bump_id ) ) {
@@ -105,7 +105,7 @@ class Naxoorbu_Cart {
         }
 
         // Already in the cart at its normal price? Offering it again would only add a second line.
-        if ( in_array( $pid, Naxoorbu_Visibility::get_cart_product_ids(), true ) ) {
+        if ( in_array( Naxoorbu_Languages::original_id( $pid ), Naxoorbu_Visibility::get_cart_product_ids(), true ) ) {
             return new WP_Error( 'already_in_cart', __( 'This product is already in your cart.', 'naxolabs-order-bump' ) );
         }
 
@@ -113,7 +113,7 @@ class Naxoorbu_Cart {
         // "Replace" bump took out come back with it, and are replaced again below.
         if ( $existing_key ) {
             WC()->cart->remove_cart_item( $existing_key );
-            $replace_keys = self::replaced_by( $bump_meta );
+            $replace_keys = self::replaced_by( $bump_meta, $bump_id );
         }
 
         $cart_item_data = [];
@@ -129,7 +129,7 @@ class Naxoorbu_Cart {
                 $cart_item_data['naxoorbu_replaced'] = self::describe_items( $replace_keys );
             }
             foreach ( $offers as $bp ) {
-                if ( intval( $bp['id'] ?? 0 ) === $pid ) {
+                if ( Naxoorbu_Languages::is_same( $bp['id'] ?? 0, $pid ) ) {
                     $cart_item_data['naxoorbu_discount']      = floatval( $bp['discount'] ?? 0 );
                     $cart_item_data['naxoorbu_discount_type'] = sanitize_text_field( $bp['discount_type'] ?? 'percentage' );
                     break;
@@ -262,6 +262,19 @@ class Naxoorbu_Cart {
     }
 
     /**
+     * Whether the shopper got a cart item on top of what they chose themselves: from a bump, or as a
+     * free gift. An extension that gives gifts marks them with the cart item key `naxoorbu_gift`.
+     * Such items never decide which bumps show, and "Replace" bumps leave them alone.
+     *
+     * @since 1.3.0
+     * @param array $item Cart item.
+     * @return bool
+     */
+    public static function is_extra( $item ) {
+        return ! empty( $item['naxoorbu_bump_id'] ) || ! empty( $item['naxoorbu_gift'] );
+    }
+
+    /**
      * Cart item key of a product added from a bump.
      *
      * Returns the first matching item in cart order, i.e. the item the shopper ticked;
@@ -277,7 +290,7 @@ class Naxoorbu_Cart {
 
         foreach ( WC()->cart->get_cart() as $key => $item ) {
             $item_bump = (int) ( $item['naxoorbu_bump_id'] ?? 0 );
-            if ( ! $item_bump || self::item_offer_id( $item ) !== (int) $pid ) continue;
+            if ( ! $item_bump || ! Naxoorbu_Languages::is_same( self::item_offer_id( $item ), $pid ) ) continue;
             if ( $bump_id && $item_bump !== (int) $bump_id ) continue;
             return $key;
         }
@@ -285,7 +298,8 @@ class Naxoorbu_Cart {
     }
 
     /**
-     * Bump products in the cart, so the page can tick exactly those.
+     * Bump products in the cart, so the page can tick exactly those. In a store with several
+     * languages each is listed in all of them, as the page can be in another one than the cart.
      *
      * @since 1.3.0
      * @return string[] "bumpId:productId".
@@ -294,7 +308,9 @@ class Naxoorbu_Cart {
         $items = [];
         foreach ( WC()->cart->get_cart() as $item ) {
             if ( ! empty( $item['naxoorbu_bump_id'] ) ) {
-                $items[] = (int) $item['naxoorbu_bump_id'] . ':' . self::item_offer_id( $item );
+                foreach ( Naxoorbu_Languages::all_ids( self::item_offer_id( $item ) ) as $id ) {
+                    $items[] = (int) $item['naxoorbu_bump_id'] . ':' . $id;
+                }
             }
         }
         return array_values( array_unique( $items ) );
@@ -384,10 +400,12 @@ class Naxoorbu_Cart {
      * Cart items a bump would take the place of: those of a "Replace" bump, none otherwise.
      *
      * @since 1.2.0
-     * @param array $meta Bump settings.
+     * @since 1.3.0 Added $bump_id.
+     * @param array $meta    Bump settings.
+     * @param int   $bump_id Bump ID (0 = not known).
      * @return string[] Cart item keys.
      */
-    public static function replaced_by( $meta ) {
+    public static function replaced_by( $meta, $bump_id = 0 ) {
         $replaces = is_array( $meta ) && 'replace' === ( $meta['behaviour'] ?? 'add' );
         /**
          * Filter whether a bump takes the place of the items that triggered it.
@@ -396,7 +414,19 @@ class Naxoorbu_Cart {
          * @param bool  $replaces Whether its behaviour is "Replace".
          * @param array $meta     Bump settings.
          */
-        return is_array( $meta ) && apply_filters( 'naxoorbu_bump_replaces', $replaces, $meta ) ? self::items_to_replace( $meta ) : [];
+        if ( ! is_array( $meta ) || ! apply_filters( 'naxoorbu_bump_replaces', $replaces, $meta ) ) {
+            return [];
+        }
+        /**
+         * Filter the cart items a "Replace" bump takes the place of, e.g. to keep an item that
+         * belongs to another offer.
+         *
+         * @since 1.3.0
+         * @param string[] $keys    Cart item keys.
+         * @param array    $meta    Bump settings.
+         * @param int      $bump_id Bump ID (0 = not known).
+         */
+        return (array) apply_filters( 'naxoorbu_items_to_replace', self::items_to_replace( $meta ), $meta, (int) $bump_id );
     }
 
     /**
@@ -429,7 +459,7 @@ class Naxoorbu_Cart {
 
             $offers_product = false;
             foreach ( Naxoorbu_Visibility::get_bump_products( $bump_id, $bump_data['meta'] ?? [] ) as $bp ) {
-                if ( intval( $bp['id'] ?? 0 ) === (int) $pid ) {
+                if ( Naxoorbu_Languages::is_same( $bp['id'] ?? 0, $pid ) ) {
                     $offers_product = true;
                     break;
                 }
@@ -472,15 +502,15 @@ class Naxoorbu_Cart {
         $type = $meta['trigger_type'] ?? 'all';
         $keys = [];
         foreach ( WC()->cart->get_cart() as $key => $item ) {
-            if ( ! empty( $item['naxoorbu_bump_id'] ) ) continue;
+            if ( self::is_extra( $item ) ) continue;
 
             $pid = (int) $item['product_id'];
             if ( 'specific_product' === $type ) {
                 // A trigger can list the product or one of its variations.
-                $match = (bool) array_intersect( [ $pid, (int) ( $item['variation_id'] ?? 0 ) ], array_map( 'intval', (array) ( $meta['trigger_products'] ?? [] ) ) );
+                $match = (bool) array_intersect( Naxoorbu_Languages::original_ids( [ $pid, (int) ( $item['variation_id'] ?? 0 ) ] ), Naxoorbu_Languages::original_ids( $meta['trigger_products'] ?? [] ) );
             } elseif ( 'category' === $type ) {
                 $terms = wp_get_post_terms( $pid, 'product_cat', [ 'fields' => 'ids' ] );
-                $match = ! is_wp_error( $terms ) && array_intersect( $terms, array_map( 'intval', (array) ( $meta['trigger_categories'] ?? [] ) ) );
+                $match = ! is_wp_error( $terms ) && array_intersect( Naxoorbu_Languages::original_ids( $terms, 'product_cat' ), Naxoorbu_Languages::original_ids( $meta['trigger_categories'] ?? [], 'product_cat' ) );
             } else {
                 $match = true; // 'all' and 'minimum_order': the bump replaces the cart.
             }
@@ -630,7 +660,7 @@ class Naxoorbu_Cart {
     private static function bump_lists_product( $bump_id, $pid ) {
         $meta = get_post_meta( $bump_id, '_naxoorbu_settings', true );
         foreach ( Naxoorbu_Visibility::get_bump_products( $bump_id, $meta ) as $bp ) {
-            if ( intval( $bp['id'] ?? 0 ) === (int) $pid ) return true;
+            if ( Naxoorbu_Languages::is_same( $bp['id'] ?? 0, $pid ) ) return true;
         }
         return false;
     }
@@ -667,7 +697,7 @@ class Naxoorbu_Cart {
         foreach ( $bump_ids as $bid ) {
             $meta = get_post_meta( $bid, '_naxoorbu_settings', true );
             foreach ( Naxoorbu_Visibility::get_bump_products( $bid, $meta ) as $bp ) {
-                if ( intval( $bp['id'] ?? 0 ) === (int) $pid ) {
+                if ( Naxoorbu_Languages::is_same( $bp['id'] ?? 0, $pid ) ) {
                     return (int) $bid;
                 }
             }
@@ -726,12 +756,47 @@ class Naxoorbu_Cart {
      * @return array
      */
     public static function get_store_api_cart_data() {
-        $visible = Naxoorbu_Visibility::get_visible_products();
+        $visible = self::add_live_products( Naxoorbu_Visibility::get_visible_products() );
+        if ( Naxoorbu_Languages::is_active() ) {
+            // The page may be in another language than this request.
+            foreach ( $visible as $i => $bump ) {
+                $visible[ $i ]['product_ids'] = array_merge( [], ...array_map( [ 'Naxoorbu_Languages', 'all_ids' ], $bump['product_ids'] ) );
+            }
+        }
 
         return [
             'visible_bumps'    => array_column( $visible, 'bump_id' ),
             'visible_products' => $visible,
         ];
+    }
+
+    /**
+     * For bumps whose texts and prices depend on the cart: what the block checkout shows now instead
+     * of the values it got with the page.
+     *
+     * @since 1.3.0
+     * @param array[] $visible List of { bump_id, product_ids }.
+     * @return array[] The same list; such bumps have `live`: product ID => values, as in blocks-checkout.js.
+     */
+    private static function add_live_products( $visible ) {
+        if ( ! has_filter( 'naxoorbu_bump_depends_on_cart' ) || ! class_exists( 'Naxoorbu_Blocks_Integration' ) ) {
+            return $visible;
+        }
+        $published = array_column( Naxoorbu_Visibility::get_published_bumps(), null, 'id' );
+        foreach ( $visible as $i => $bump ) {
+            /**
+             * Filter whether the texts or prices of a bump depend on the cart, so the block checkout
+             * gets them again with every change of the cart.
+             *
+             * @since 1.3.0
+             * @param bool $depends Whether they do.
+             * @param int  $bump_id Bump ID.
+             */
+            if ( isset( $published[ $bump['bump_id'] ] ) && apply_filters( 'naxoorbu_bump_depends_on_cart', false, $bump['bump_id'] ) ) {
+                $visible[ $i ]['live'] = Naxoorbu_Blocks_Integration::live_products( $published[ $bump['bump_id'] ] );
+            }
+        }
+        return $visible;
     }
 
     /**
@@ -757,6 +822,7 @@ class Naxoorbu_Cart {
                     'properties' => [
                         'bump_id'     => [ 'type' => 'integer' ],
                         'product_ids' => [ 'type' => 'array', 'items' => [ 'type' => 'integer' ] ],
+                        'live'        => [ 'type' => 'object' ],
                     ],
                 ],
                 'context'     => [ 'view', 'edit' ],
@@ -779,6 +845,9 @@ class Naxoorbu_Cart {
         if ( ! empty( $cart_item['naxoorbu_offer_id'] ) ) {
             $data['offer_id'] = absint( $cart_item['naxoorbu_offer_id'] );
         }
+        if ( $data['bump_id'] && Naxoorbu_Languages::is_active() ) {
+            $data['offer_ids'] = Naxoorbu_Languages::all_ids( self::item_offer_id( $cart_item ) );
+        }
         return $data;
     }
 
@@ -799,6 +868,13 @@ class Naxoorbu_Cart {
             'offer_id' => [
                 'description' => __( 'Product the order bump lists, when the shopper chose one of its variations.', 'naxolabs-order-bump' ),
                 'type'        => 'integer',
+                'context'     => [ 'view', 'edit' ],
+                'readonly'    => true,
+            ],
+            'offer_ids' => [
+                'description' => __( 'Product the order bump lists, in every language of the store.', 'naxolabs-order-bump' ),
+                'type'        => 'array',
+                'items'       => [ 'type' => 'integer' ],
                 'context'     => [ 'view', 'edit' ],
                 'readonly'    => true,
             ],
